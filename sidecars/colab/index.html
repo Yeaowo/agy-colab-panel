@@ -4948,17 +4948,32 @@
       color: var(--cc-fg);
     }
 
-    /* 2 列硬件规格卡片网格 */
+    /* 单列可滚动硬件规格列表（一行一个，完整展示硬件参数与额度参考） */
     .cc-spec-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      display: flex;
+      flex-direction: column;
       gap: 6px;
+      max-height: 278px;
+      overflow-y: auto;
+      padding-right: 3px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+    .cc-spec-grid::-webkit-scrollbar { width: 5px; }
+    .cc-spec-grid::-webkit-scrollbar-track { background: transparent; }
+    .cc-spec-grid::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+    body.console-mode.cc-light .cc-spec-grid::-webkit-scrollbar-thumb {
+      background: rgba(15, 23, 42, 0.18);
     }
     .cc-spec-card {
       position: relative;
       appearance: none;
+      width: 100%;
       text-align: left;
-      padding: 8px 9px;
+      padding: 9px 10px;
       border-radius: 6px;
       background: var(--cc-well);
       border: 1px solid var(--cc-border-soft);
@@ -4966,9 +4981,11 @@
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
       min-width: 0;
-      font: inherit;
+      font-family: inherit;
+      font-size: 12px;
+      flex: none;
       transition: background 130ms ease, border-color 130ms ease;
     }
     .cc-spec-card:hover:not(:disabled) {
@@ -4980,17 +4997,6 @@
       border-color: var(--cc-border-strong);
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
     }
-    .cc-spec-card.selected::after {
-      content: '';
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--cc-emerald);
-      box-shadow: 0 0 6px var(--cc-emerald);
-    }
     .cc-spec-card:disabled {
       opacity: 0.42;
       cursor: not-allowed;
@@ -4998,12 +5004,32 @@
     .cc-spec-top {
       display: flex;
       align-items: center;
-      gap: 5px;
-      padding-right: 12px;
+      justify-content: space-between;
+      gap: 8px;
       min-width: 0;
     }
+    .cc-spec-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .cc-spec-radio {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 1.5px solid var(--cc-muted);
+      flex: none;
+      transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+    }
+    .cc-spec-card.selected .cc-spec-radio {
+      border-color: var(--cc-emerald);
+      background: var(--cc-emerald);
+      box-shadow: 0 0 6px var(--cc-emerald);
+    }
     .cc-spec-name {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 650;
       color: var(--cc-fg);
       white-space: nowrap;
@@ -5013,7 +5039,7 @@
     .cc-spec-shape {
       font-family: var(--cc-mono);
       font-size: 9px;
-      padding: 1px 4px;
+      padding: 1px 5px;
       border-radius: 3px;
       border: 1px solid var(--cc-border);
       color: var(--cc-muted);
@@ -5022,6 +5048,65 @@
     .cc-spec-shape.highmem {
       color: var(--cc-fg-2);
       background: var(--cc-panel);
+    }
+    .cc-spec-rate {
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--cc-fg-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: none;
+    }
+    .cc-spec-rate.observed {
+      color: var(--cc-emerald-text);
+    }
+    .cc-spec-specs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      padding-left: 13px;
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-fg-2);
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-spec-vram-hi {
+      color: var(--cc-fg);
+      font-weight: 600;
+    }
+    .cc-spec-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 13px;
+      font-size: 10px;
+      color: var(--cc-muted);
+    }
+    .cc-spec-use {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-spec-runway {
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-emerald-text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: none;
+    }
+    .cc-spec-runway.muted {
+      color: var(--cc-muted);
+    }
+    .cc-rate-note {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      opacity: 0.78;
+      padding: 0 2px;
     }
     .cc-spec-vram {
       font-family: var(--cc-mono);
@@ -5211,78 +5296,166 @@
         if (saved === 'classic' || saved === 'console') viewMode = saved;
       } catch {}
 
-      // 硬件规格参考档案（纯硬件参数说明，不含任何静态 CU 价格表）
+      // 硬件规格档案（按综合算力降序排列；CU 区间仅作动态计费参考，若本机跑过该规格则自动升级为「实测」速率）
       const HW_PROFILES = {
         H100: {
+          rank: 1000,
           title: 'NVIDIA H100',
           vram: '80 GB HBM3',
-          highmem: 'Hopper · ~167 GB RAM',
-          standard: 'Hopper · ~167 GB RAM',
-          cat: 'GPU',
-        },
-        A100: {
-          title: 'NVIDIA A100',
-          vram: '40 GB HBM2e',
-          vramHigh: '40 / 80 GB HBM2e',
-          highmem: 'Ampere · ~83 GB RAM',
-          standard: 'Ampere · ~40 GB RAM',
-          cat: 'GPU',
-        },
-        L4: {
-          title: 'NVIDIA L4',
-          vram: '24 GB GDDR6',
-          highmem: 'Ada · ~53 GB RAM',
-          standard: 'Ada · ~53 GB RAM',
+          ramStd: '~167 GB RAM',
+          ramHigh: '~167 GB RAM',
+          vcpu: '12 vCPU',
+          arch: 'Hopper',
+          useStd: '旗舰级大模型训练与高吞吐推理',
+          useHigh: '旗舰级大模型训练与高吞吐推理',
+          refRangeStd: [15.0, 18.5],
+          refRangeHigh: [16.0, 20.0],
           cat: 'GPU',
         },
         G4: {
-          title: 'NVIDIA G4',
-          vram: '24 GB VRAM',
-          highmem: '高性价比推理 · 高内存',
-          standard: '高性价比推理加速',
+          rank: 900,
+          title: 'NVIDIA G4 · RTX PRO 6000',
+          vram: '96 GB GDDR7',
+          ramStd: '~160 GB RAM',
+          ramHigh: '~160 GB RAM',
+          vcpu: '12+ vCPU',
+          arch: 'Blackwell',
+          useStd: '96G 超大显存 LLM / 多模态微调与推理',
+          useHigh: '96G 超大显存 LLM / 多模态微调与推理',
+          refRangeStd: [8.5, 9.8],
+          refRangeHigh: [9.0, 10.5],
           cat: 'GPU',
         },
-        T4: {
-          title: 'NVIDIA T4',
-          vram: '16 GB GDDR6',
-          highmem: 'Turing · ~51 GB RAM',
-          standard: 'Turing · ~13 GB RAM',
+        A100: {
+          rank: 800,
+          title: 'NVIDIA A100',
+          vram: '40 GB HBM2e',
+          vramHigh: '40 / 80 GB HBM2e',
+          ramStd: '~40 GB RAM',
+          ramHigh: '~83 GB RAM',
+          vcpu: '12 vCPU',
+          arch: 'Ampere',
+          useStd: '通用大模型训练、微调与科学计算',
+          useHigh: '重度训练、大 Batch 与长上下文微调',
+          refRangeStd: [5.3, 8.5],
+          refRangeHigh: [6.8, 11.5],
           cat: 'GPU',
         },
         V6E1: {
+          rank: 700,
           title: 'TPU v6e-1',
           vram: '32 GB HBM',
-          highmem: 'Trillium · ~173 GB RAM',
-          standard: 'Trillium · ~173 GB RAM',
+          ramStd: '~173 GB RAM',
+          ramHigh: '~173 GB RAM',
+          vcpu: 'Cloud TPU',
+          arch: 'Trillium',
+          useStd: '大规模 JAX / PyTorch XLA 训练加速',
+          useHigh: '大规模 JAX / PyTorch XLA 训练加速',
+          refRangeStd: [3.8, 4.6],
+          refRangeHigh: [4.0, 5.0],
           cat: 'TPU',
+        },
+        L4: {
+          rank: 600,
+          title: 'NVIDIA L4',
+          vram: '24 GB GDDR6',
+          ramStd: '~53 GB RAM',
+          ramHigh: '~62 GB RAM',
+          vcpu: '12 vCPU',
+          arch: 'Ada Lovelace',
+          useStd: '高性价比 LoRA 微调、图像/视频与推理',
+          useHigh: '高性价比 LoRA 微调与大内存推理',
+          refRangeStd: [1.5, 3.0],
+          refRangeHigh: [1.8, 3.4],
+          cat: 'GPU',
         },
         V5E1: {
+          rank: 500,
           title: 'TPU v5e-1',
           vram: '16 GB HBM',
-          highmem: 'Cloud TPU · ~47 GB RAM',
-          standard: 'Cloud TPU · ~47 GB RAM',
+          ramStd: '~47 GB RAM',
+          ramHigh: '~47 GB RAM',
+          vcpu: 'Cloud TPU',
+          arch: 'v5e',
+          useStd: '高性价比 JAX / PyTorch TPU 实验',
+          useHigh: '高性价比 JAX / PyTorch TPU 实验',
+          refRangeStd: [2.5, 3.3],
+          refRangeHigh: [2.8, 3.6],
           cat: 'TPU',
         },
+        T4: {
+          rank: 400,
+          title: 'NVIDIA T4',
+          vram: '16 GB GDDR6',
+          ramStd: '~13 GB RAM',
+          ramHigh: '~51 GB RAM',
+          vcpu: '2 / 8 vCPU',
+          arch: 'Turing',
+          useStd: '入门级 GPU 调试、轻量推理与教学',
+          useHigh: '入门 GPU + 大内存数据加载',
+          refRangeStd: [1.0, 1.5],
+          refRangeHigh: [1.2, 1.9],
+          cat: 'GPU',
+        },
         CPU: {
+          rank: 100,
           title: 'CPU 计算节点',
           vram: '无独立 GPU',
-          highmem: '8 vCPU · ~51 GB RAM',
-          standard: '2 vCPU · ~13 GB RAM',
+          ramStd: '~13 GB RAM',
+          ramHigh: '~51 GB RAM',
+          vcpu: '2 / 8 vCPU',
+          arch: 'x86_64',
+          useStd: '极低消耗 · 轻量脚本、爬虫与代码调试',
+          useHigh: '极低消耗 · 大内存数据清洗与预处理',
+          refRangeStd: [0.07, 0.14],
+          refRangeHigh: [0.10, 0.22],
           cat: 'CPU',
         },
       };
+
+      // 自动记录本机实际运行中观测到的精确 CU/h 速率
+      const OBS_RATE_KEY = 'agy_colab_observed_cu_v1';
+      let observedRates = {};
+      try {
+        const rawObs = JSON.parse(localStorage.getItem(OBS_RATE_KEY) || '{}');
+        if (rawObs && typeof rawObs === 'object') observedRates = rawObs;
+      } catch {}
+
+      function recordObservedRate(rawAccel, rawShape, rate) {
+        if (!Number.isFinite(rate) || rate <= 0) return;
+        const accel = String(rawAccel || 'NONE').replace(/^ACCELERATOR_TYPE_/, '').toUpperCase();
+        const keyAcc = accel === 'NONE' || !accel ? 'CPU' : accel;
+        const shapeTag = /HIGHMEM|高内存/i.test(String(rawShape || '')) ? 'HIGHMEM' : 'STANDARD';
+        const k = `${keyAcc}|${shapeTag}`;
+        const prev = observedRates[k];
+        if (!prev || Math.abs(prev.rate - rate) >= 0.005) {
+          observedRates[k] = { rate: Number(rate.toFixed(2)), at: Date.now() };
+          try { localStorage.setItem(OBS_RATE_KEY, JSON.stringify(observedRates)); } catch {}
+        }
+      }
 
       function getHwProfile(rawAccel, rawShape, rawVariant) {
         const accel = String(rawAccel || 'NONE').replace(/^ACCELERATOR_TYPE_/, '').toUpperCase();
         const key = accel === 'NONE' || !accel ? 'CPU' : accel;
         const isHighMem = /HIGHMEM|高内存/i.test(String(rawShape || ''));
+        const shapeTag = isHighMem ? 'HIGHMEM' : 'STANDARD';
+        const obs = observedRates[`${key}|${shapeTag}`];
         const known = HW_PROFILES[key];
         if (known) {
+          const ram = isHighMem ? known.ramHigh : known.ramStd;
+          const vcpu = key === 'CPU' || key === 'T4' ? (isHighMem ? '8 vCPU' : '2 vCPU') : known.vcpu;
           return {
             key,
+            rank: known.rank + (isHighMem ? 10 : 0),
             title: known.title,
             vram: isHighMem && known.vramHigh ? known.vramHigh : known.vram,
-            meta: isHighMem ? known.highmem : known.standard,
+            ram,
+            vcpu,
+            arch: known.arch,
+            useCase: isHighMem ? known.useHigh : known.useStd,
+            refRange: isHighMem ? known.refRangeHigh : known.refRangeStd,
+            observedRate: obs && Number.isFinite(obs.rate) ? obs.rate : null,
+            meta: `${known.arch} · ${ram}`,
             shapeLabel: isHighMem ? '高内存' : '标准',
             isHighMem,
             cat: known.cat,
@@ -5291,8 +5464,15 @@
         const cat = /TPU/i.test(String(rawVariant || '')) ? 'TPU' : (key === 'CPU' ? 'CPU' : 'GPU');
         return {
           key,
+          rank: (cat === 'GPU' ? 550 : cat === 'TPU' ? 450 : 90) + (isHighMem ? 10 : 0),
           title: cat === 'GPU' ? `GPU ${key}` : key,
           vram: cat === 'TPU' ? 'Cloud TPU HBM' : (cat === 'GPU' ? '云端 GPU' : '无独立 GPU'),
+          ram: isHighMem ? '高内存' : '标准内存',
+          vcpu: 'Cloud VM',
+          arch: cat,
+          useCase: 'Colab 云端加速实例',
+          refRange: null,
+          observedRate: obs && Number.isFinite(obs.rate) ? obs.rate : null,
           meta: isHighMem ? '高内存规格' : '标准内存规格',
           shapeLabel: isHighMem ? '高内存' : '标准',
           isHighMem,
@@ -5550,6 +5730,7 @@
           '<div class="cc-deploy-body" id="ccDeployBody">' +
             '<div class="cc-cat-tabs" id="ccCatTabs"></div>' +
             '<div class="cc-spec-grid" id="ccSpecGrid"></div>' +
+            '<div class="cc-rate-note">* 硬件按算力从高到低排列；标「实测」为本机实际费率，其余为动态计费参考区间</div>' +
             '<div class="cc-launch-row">' +
               '<label class="cc-interval-field" title="排队轮询间隔（15~300 秒）">' +
                 '<span>轮询</span>' +
@@ -5936,6 +6117,9 @@
 
         ccServerList.innerHTML = list
           .map((rt) => {
+            if (rt.liveRate != null && rt.liveRate > 0) {
+              recordObservedRate(rt.accel, rt.shape, rt.liveRate);
+            }
             const hw = getHwProfile(rt.accel, rt.shape, '');
             const ownerAcc =
               accLookup.get(rt.accountId.toLowerCase()) ||
@@ -6038,7 +6222,7 @@
         ccDeployStatusBadge.textContent = isQueuing ? `排队 ${queueAttemptsText?.textContent || ''}` : '空闲';
         ccDeployToggleTxt.textContent = hasRuntimes && !isQueuing ? (collapsed ? '展开 ▾' : '收起 ▴') : '';
 
-        // 解析原生 #specSelect 选项渲染硬件规格卡片网格
+        // 解析原生 #specSelect 选项，按「可用优先 → 硬件算力从高到低」排序
         const options = Array.from(specSelect?.options || [])
           .filter((o) => o.value)
           .map((o) => {
@@ -6050,6 +6234,10 @@
               selected: o.value === specSelect.value,
               hw,
             };
+          })
+          .sort((a, b) => {
+            if (a.disabled !== b.disabled) return a.disabled ? 1 : -1;
+            return b.hw.rank - a.hw.rank;
           });
 
         const cats = ['ALL', ...['GPU', 'TPU', 'CPU'].filter((c) => options.some((o) => o.hw.cat === c))];
@@ -6067,20 +6255,58 @@
           ccCatTabs.hidden = true;
         }
 
+        const activeCu = active && Number.isFinite(active.cuVal) ? active.cuVal : null;
         const visibleOpts = activeSpecCat === 'ALL' ? options : options.filter((o) => o.hw.cat === activeSpecCat);
+        const prevScrollTop = ccSpecGrid.scrollTop;
         ccSpecGrid.innerHTML = visibleOpts
           .map((o) => {
             const h = o.hw;
-            const disTag = o.disabled ? ' · 无权限' : '';
+            let rateHtml = '<span class="cc-spec-rate">动态计费</span>';
+            let runwayHtml = '';
+            if (h.observedRate != null) {
+              rateHtml = `<span class="cc-spec-rate observed" title="根据本机历史运行记录测得的实际费率">实测 ${h.observedRate.toFixed(2)} CU/h</span>`;
+              if (activeCu != null && activeCu > 0) {
+                runwayHtml = `<span class="cc-spec-runway">可跑 ${esc(fmtEta(activeCu / h.observedRate))}</span>`;
+              } else if (activeCu === 0) {
+                runwayHtml = '<span class="cc-spec-runway muted">余额 0 CU</span>';
+              }
+            } else if (Array.isArray(h.refRange) && h.refRange.length === 2) {
+              const [lo, hi] = h.refRange;
+              const loStr = lo < 1 ? lo.toFixed(2) : lo.toFixed(1).replace(/\.0$/, '');
+              const hiStr = hi < 1 ? hi.toFixed(2) : hi.toFixed(1).replace(/\.0$/, '');
+              rateHtml = `<span class="cc-spec-rate" title="Colab 动态计费参考区间，以实际开机为准">参考 ~${loStr}–${hiStr} CU/h</span>`;
+              if (activeCu != null && activeCu > 0) {
+                const mid = (lo + hi) / 2;
+                runwayHtml = `<span class="cc-spec-runway">约可跑 ${esc(fmtEta(activeCu / mid))}</span>`;
+              } else if (activeCu === 0) {
+                runwayHtml = '<span class="cc-spec-runway muted">余额 0 CU</span>';
+              }
+            }
+            const specTokens = [
+              `<span class="cc-spec-vram-hi">${esc(h.vram)}</span>`,
+              `<span>${esc(h.ram)}</span>`,
+              `<span>${esc(h.vcpu)}</span>`,
+              `<span>${esc(h.arch)}</span>`,
+              o.disabled ? '<span style="color:var(--cc-amber-text);">无权限</span>' : '',
+            ].filter(Boolean);
             return (
               `<button type="button" class="cc-spec-card${o.selected ? ' selected' : ''}" data-cc-spec="${esc(o.value)}" ${o.disabled || isQueuing ? 'disabled' : ''}>` +
-                `<div class="cc-spec-top"><span class="cc-spec-name">${esc(h.title)}</span><span class="cc-spec-shape${h.isHighMem ? ' highmem' : ''}">${esc(h.shapeLabel)}</span></div>` +
-                `<div class="cc-spec-vram">${esc(h.vram)}</div>` +
-                `<div class="cc-spec-meta">${esc(h.meta)}${disTag}</div>` +
+                '<div class="cc-spec-top">' +
+                  '<span class="cc-spec-left">' +
+                    '<span class="cc-spec-radio"></span>' +
+                    `<span class="cc-spec-name">${esc(h.title)}</span>` +
+                    `<span class="cc-spec-shape${h.isHighMem ? ' highmem' : ''}">${esc(h.shapeLabel)}</span>` +
+                    `<span class="cc-spec-shape">${esc(h.cat)}</span>` +
+                  '</span>' +
+                  rateHtml +
+                '</div>' +
+                `<div class="cc-spec-specs">${specTokens.join('<span class="cc-sep">·</span>')}</div>` +
+                `<div class="cc-spec-foot"><span class="cc-spec-use">${esc(h.useCase)}</span>${runwayHtml}</div>` +
               '</button>'
             );
           })
           .join('');
+        ccSpecGrid.scrollTop = prevScrollTop;
 
         if (document.activeElement !== ccIntervalInput && intervalInput) {
           ccIntervalInput.value = intervalInput.value || '30';
