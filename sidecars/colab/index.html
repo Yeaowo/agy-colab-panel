@@ -4002,5 +4002,836 @@
       void bootstrap();
     })();
   </script>
+
+  <!-- === CUSTOM CONSOLE OVERLAY START (控制台 ⇄ 原版 一键切换) === -->
+  <style id="ccOverlayStyle">
+    .cc-mode-switch {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--ag-border);
+      background: var(--ag-surface);
+      margin-right: 4px;
+    }
+    .cc-mode-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ag-muted);
+      font: 500 10.5px/1 inherit;
+      padding: 4px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
+      white-space: nowrap;
+    }
+    .cc-mode-btn:hover {
+      color: var(--ag-fg);
+    }
+    .cc-mode-btn.active {
+      background: var(--ag-surface-strong);
+      color: var(--ag-fg);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+    }
+
+    .ver-chip.cc-has-update {
+      cursor: pointer;
+      color: var(--ag-green-text);
+      opacity: 1;
+    }
+    .ver-chip.cc-has-update::after {
+      content: '';
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--ag-green);
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    /* 仅在控制台且已登录时显示的自定义栏 */
+    .cc-only {
+      display: none !important;
+    }
+    body.console-mode.cc-authed .cc-only {
+      display: block !important;
+    }
+    body.console-mode.cc-authed .cc-only-flex {
+      display: flex !important;
+    }
+
+    /* 控制台模式下隐藏低频区域，原版模式 100% 还原 */
+    body.console-mode.cc-authed #heroCard,
+    body.console-mode.cc-authed #updateCard,
+    body.console-mode.cc-authed #keepAliveGuideCard {
+      display: none !important;
+    }
+    body.console-mode.cc-authed:not(.cc-adding-account) #accountsSection {
+      display: none !important;
+    }
+    body.console-mode.cc-authed.cc-adding-account #accountsSection > .section-head,
+    body.console-mode.cc-authed.cc-adding-account #accountsCardList {
+      display: none !important;
+    }
+    /* 无运行中实例时收起空态盒子，直接把开卡区顶到首屏 */
+    body.console-mode.cc-authed:not(.cc-has-runtimes) #runtimesSection {
+      display: none !important;
+    }
+    /* 有运行中实例且排队空闲时，排队区折叠成紧凑一行 */
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running):not(.cc-queue-expanded) #queueSection .queue-body {
+      display: none !important;
+    }
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueSection .section-head {
+      cursor: pointer;
+      padding: 8px 11px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--ag-border);
+      background: var(--ag-surface);
+      transition: background 140ms ease, border-color 140ms ease;
+    }
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueSection .section-head:hover {
+      background: var(--ag-surface-hover);
+    }
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running).cc-queue-expanded #queueSection .section-head {
+      margin-bottom: 2px;
+    }
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueBadgePill {
+      margin-left: auto;
+    }
+    .cc-queue-toggle-hint {
+      display: none;
+      font-size: 10.5px;
+      color: var(--ag-muted);
+      margin-left: 6px;
+      flex: none;
+    }
+    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) .cc-queue-toggle-hint {
+      display: inline;
+    }
+
+    /* 顶部单行账号切换栏 */
+    .cc-account-wrap {
+      position: relative;
+    }
+    .cc-account-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--ag-border);
+      background: var(--ag-surface);
+      min-width: 0;
+    }
+    .cc-account-trigger {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--ag-fg);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 6px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      min-width: 0;
+      flex: 1 1 auto;
+      text-align: left;
+      font: inherit;
+      transition: background 140ms ease;
+    }
+    .cc-account-trigger:hover {
+      background: var(--ag-surface-hover);
+    }
+    .cc-acc-label {
+      font-weight: 600;
+      font-size: 12.5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-acc-cu {
+      font-size: 11.5px;
+      color: var(--ag-green-text);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .cc-acc-cu.zero {
+      color: var(--ag-muted);
+      font-weight: 500;
+    }
+    .cc-chev {
+      width: 13px;
+      height: 13px;
+      color: var(--ag-muted);
+      flex: none;
+      transition: transform 150ms ease;
+    }
+    .cc-account-wrap.open .cc-chev {
+      transform: rotate(180deg);
+    }
+
+    .cc-bar-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+    }
+    .cc-summary-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 10.5px;
+      color: var(--ag-muted);
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--ag-border);
+      background: var(--ag-bg);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .cc-summary-pill.burning {
+      color: var(--ag-green-text);
+      border-color: rgba(52, 211, 153, 0.28);
+      background: var(--ag-green-soft);
+    }
+    .cc-add-mini {
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--ag-border);
+      background: transparent;
+      color: var(--ag-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      transition: background 140ms ease, color 140ms ease;
+    }
+    .cc-add-mini:hover {
+      background: var(--ag-surface-hover);
+      color: var(--ag-fg);
+    }
+
+    /* 下拉切号菜单 */
+    .cc-account-menu {
+      position: absolute;
+      top: calc(100% + 5px);
+      left: 0;
+      right: 0;
+      z-index: 60;
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--ag-border);
+      background: var(--ag-bg);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cc-menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7px 8px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ag-fg);
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+      transition: background 130ms ease, border-color 130ms ease;
+    }
+    .cc-menu-item:hover {
+      background: var(--ag-surface-hover);
+    }
+    .cc-menu-item.active {
+      background: var(--ag-surface-strong);
+      border-color: var(--ag-border);
+    }
+    .cc-menu-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .cc-menu-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+    .cc-menu-name {
+      font-size: 12px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-menu-email {
+      font-size: 10.5px;
+      color: var(--ag-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-menu-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-menu-rt {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      color: var(--ag-green-text);
+      background: var(--ag-green-soft);
+    }
+    .cc-menu-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 3px;
+      padding-top: 6px;
+      border-top: 1px solid var(--ag-border);
+    }
+
+    /* 高频设置状态条 */
+    .cc-control-strip {
+      display: none;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cc-pill {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--ag-border);
+      background: var(--ag-surface);
+      color: var(--ag-muted);
+      font: 500 11px/1.2 inherit;
+      cursor: pointer;
+      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+      white-space: nowrap;
+    }
+    .cc-pill:hover {
+      background: var(--ag-surface-hover);
+      color: var(--ag-fg);
+    }
+    .cc-pill.on {
+      color: var(--ag-green-text);
+      border-color: rgba(52, 211, 153, 0.28);
+      background: var(--ag-green-soft);
+    }
+    .cc-pill-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      flex: none;
+    }
+    .cc-pill.static {
+      cursor: default;
+    }
+
+    /* 续航估算与释放二次确认 */
+    .cc-eta-val {
+      color: var(--ag-green-text);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .btn.cc-confirm-armed {
+      background: var(--ag-red) !important;
+      border-color: var(--ag-red) !important;
+      color: #fff !important;
+      font-weight: 600;
+    }
+  </style>
+
+  <script id="ccOverlayScript">
+    (() => {
+      const MODE_KEY = 'agy_colab_view_mode';
+      let viewMode = 'console';
+      try {
+        const saved = localStorage.getItem(MODE_KEY);
+        if (saved === 'classic' || saved === 'console') viewMode = saved;
+      } catch {}
+
+      let menuOpen = false;
+      let syncScheduled = false;
+      let parsedAccounts = [];
+
+      const mainView = document.getElementById('mainView');
+      const topbarActions = document.querySelector('.topbar-actions');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const settingsToggleBtn = document.getElementById('settingsToggleBtn');
+      const pluginVersion = document.getElementById('pluginVersion');
+      const accountsSection = document.getElementById('accountsSection');
+      const accountsCardList = document.getElementById('accountsCardList');
+      const addAccountDrawer = document.getElementById('addAccountDrawer');
+      const openAddAccountBtn = document.getElementById('openAddAccountBtn');
+      const runtimesSection = document.getElementById('runtimesSection');
+      const runtimesList = document.getElementById('runtimesList');
+      const queueSection = document.getElementById('queueSection');
+      const queueStatusBox = document.getElementById('queueStatusBox');
+      const queueActionBtn = document.getElementById('queueActionBtn');
+      const keepAliveSwitch = document.getElementById('keepAliveSwitch');
+      const proxyModeTag = document.getElementById('proxyModeTag');
+      const proxySettingsCard = document.getElementById('proxySettingsCard');
+      const updateStatusTag = document.getElementById('updateStatusTag');
+      const updateCard = document.getElementById('updateCard');
+      const toastEl = document.getElementById('toastEl');
+
+      if (!mainView || !topbarActions || !accountsSection) return;
+
+      // 1. 顶栏 控制台 ⇄ 原版 切换器
+      const modeSwitch = document.createElement('div');
+      modeSwitch.className = 'cc-mode-switch';
+      modeSwitch.id = 'ccModeSwitch';
+      modeSwitch.setAttribute('role', 'tablist');
+      modeSwitch.innerHTML =
+        '<button type="button" class="cc-mode-btn" data-cc-mode="console" title="精简控制台总览视图">控制台</button>' +
+        '<button type="button" class="cc-mode-btn" data-cc-mode="classic" title="切回官方原版完整界面">原版</button>';
+      topbarActions.insertBefore(modeSwitch, refreshBtn || topbarActions.firstChild);
+
+      // 2. 单行账号切换条 + 下拉菜单
+      const accountWrap = document.createElement('div');
+      accountWrap.className = 'cc-account-wrap cc-only';
+      accountWrap.id = 'ccAccountWrap';
+      accountWrap.innerHTML =
+        '<div class="cc-account-bar">' +
+          '<button type="button" class="cc-account-trigger" id="ccAccountTrigger" aria-expanded="false">' +
+            '<span class="status-dot online" id="ccAccDot"></span>' +
+            '<span class="cc-acc-label" id="ccAccLabel">Colab 账号</span>' +
+            '<span class="tier-badge" id="ccAccTier" hidden></span>' +
+            '<span class="cc-acc-cu" id="ccAccCu">-- CU</span>' +
+            '<svg class="cc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
+          '</button>' +
+          '<div class="cc-bar-right">' +
+            '<span class="cc-summary-pill" id="ccGlobalSummary" hidden></span>' +
+            '<button type="button" class="cc-add-mini" id="ccQuickAddBtn" title="添加 Google 账号">+</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="cc-account-menu" id="ccAccountMenu" hidden></div>';
+      mainView.insertBefore(accountWrap, accountsSection);
+
+      // 3. 高频设置状态条（保活 / 代理 / MCP 联动）
+      const controlStrip = document.createElement('div');
+      controlStrip.className = 'cc-control-strip cc-only-flex';
+      controlStrip.id = 'ccControlStrip';
+      controlStrip.innerHTML =
+        '<button type="button" class="cc-pill" id="ccKeepAlivePill" title="一键开关 4 分钟后台保活"><span class="cc-pill-dot"></span><span id="ccKeepAlivePillText">保活</span></button>' +
+        '<button type="button" class="cc-pill" id="ccProxyPill" title="点击打开独立代理（免 TUN）设置"><span class="cc-pill-dot"></span><span id="ccProxyPillText">代理: 直连</span></button>' +
+        '<span class="cc-pill static" id="ccMcpPill" title="插件内置 sniper MCP 与 google-colab MCP 当前均自动联动该账号"><span class="cc-pill-dot"></span><span id="ccMcpPillText">MCP 已就绪</span></span>';
+      mainView.insertBefore(controlStrip, accountsSection);
+
+      // 排队区折叠提示文字
+      const queueHead = queueSection?.querySelector('.section-head');
+      let queueHintEl = null;
+      if (queueHead) {
+        queueHintEl = document.createElement('span');
+        queueHintEl.className = 'cc-queue-toggle-hint';
+        queueHintEl.textContent = '展开 ▾';
+        queueHead.appendChild(queueHintEl);
+        queueHead.addEventListener('click', () => {
+          if (!document.body.classList.contains('console-mode')) return;
+          if (!document.body.classList.contains('cc-has-runtimes')) return;
+          if (document.body.classList.contains('cc-queue-running')) return;
+          const expanded = document.body.classList.toggle('cc-queue-expanded');
+          queueHintEl.textContent = expanded ? '收起 ▴' : '展开 ▾';
+        });
+      }
+
+      const ccAccountTrigger = document.getElementById('ccAccountTrigger');
+      const ccAccountMenu = document.getElementById('ccAccountMenu');
+      const ccAccDot = document.getElementById('ccAccDot');
+      const ccAccLabel = document.getElementById('ccAccLabel');
+      const ccAccTier = document.getElementById('ccAccTier');
+      const ccAccCu = document.getElementById('ccAccCu');
+      const ccGlobalSummary = document.getElementById('ccGlobalSummary');
+      const ccQuickAddBtn = document.getElementById('ccQuickAddBtn');
+      const ccKeepAlivePill = document.getElementById('ccKeepAlivePill');
+      const ccKeepAlivePillText = document.getElementById('ccKeepAlivePillText');
+      const ccProxyPill = document.getElementById('ccProxyPill');
+      const ccProxyPillText = document.getElementById('ccProxyPillText');
+      const ccMcpPillText = document.getElementById('ccMcpPillText');
+
+      function applyViewMode(nextMode) {
+        viewMode = nextMode === 'classic' ? 'classic' : 'console';
+        document.body.classList.toggle('console-mode', viewMode === 'console');
+        modeSwitch.querySelectorAll('.cc-mode-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.getAttribute('data-cc-mode') === viewMode);
+        });
+        if (viewMode === 'classic') setMenuOpen(false);
+        try { localStorage.setItem(MODE_KEY, viewMode); } catch {}
+        scheduleSync();
+      }
+
+      function setMenuOpen(open) {
+        menuOpen = Boolean(open);
+        accountWrap.classList.toggle('open', menuOpen);
+        ccAccountMenu.hidden = !menuOpen;
+        ccAccountTrigger.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
+      }
+
+      function parseNumberFromText(str) {
+        const m = String(str || '').replace(/,/g, '').match(/([\d.]+)/);
+        return m ? Number(m[1]) : null;
+      }
+
+      function formatCuShort(num) {
+        if (!Number.isFinite(num)) return '-- CU';
+        if (num === 0) return '0 CU';
+        return `${num >= 100 ? num.toFixed(1) : num.toFixed(2)} CU`;
+      }
+
+      function formatEtaHours(hours) {
+        if (!Number.isFinite(hours) || hours <= 0) return '';
+        if (hours >= 72) return `~${(hours / 24).toFixed(1)}天`;
+        if (hours >= 10) return `~${Math.round(hours)}h`;
+        if (hours >= 1) return `~${hours.toFixed(1)}h`;
+        return `~${Math.max(1, Math.round(hours * 60))}m`;
+      }
+
+      function escapeHtmlLocal(s) {
+        return String(s ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function parseAccountsFromDom() {
+        const cards = Array.from(accountsCardList?.querySelectorAll('.acc-card') || []);
+        return cards.map((card) => {
+          const id = card.getAttribute('data-card-account') || '';
+          const name = card.querySelector('.acc-name')?.textContent?.trim() || id;
+          const email = card.querySelector('.acc-email')?.textContent?.trim() || id;
+          const tierEl = card.querySelector('.tier-badge');
+          const tier = tierEl?.textContent?.trim() || '';
+          const tierTone = tierEl?.getAttribute('data-tone') || '';
+          const isActive = card.classList.contains('active');
+          const metricVals = card.querySelectorAll('.acc-metric-val');
+          const cuText = metricVals[0]?.textContent?.trim() || '--';
+          const rtText = metricVals[1]?.textContent?.trim() || '0';
+          const cuVal = parseNumberFromText(cuText);
+          const rtMatch = rtText.match(/(\d+)\s*台/);
+          const rtCount = rtMatch ? Number(rtMatch[1]) : 0;
+          const hasError = Boolean(card.querySelector('.acc-card-foot')?.textContent?.includes('异常'));
+          return { id, name, email, tier, tierTone, isActive, cuText, cuVal, rtText, rtCount, hasError };
+        });
+      }
+
+      function renderAccountBarAndMenu() {
+        parsedAccounts = parseAccountsFromDom();
+        const active = parsedAccounts.find((a) => a.isActive) || parsedAccounts[0];
+        if (!active) return;
+
+        ccAccDot.className = `status-dot ${active.hasError ? 'error' : 'online'}`;
+        ccAccLabel.textContent = active.name;
+        if (active.tier && active.tier !== 'FREE') {
+          ccAccTier.hidden = false;
+          ccAccTier.textContent = active.tier;
+          ccAccTier.setAttribute('data-tone', active.tierTone || 'pro');
+        } else {
+          ccAccTier.hidden = true;
+        }
+        ccAccCu.textContent = active.cuVal != null ? formatCuShort(active.cuVal) : active.cuText;
+        ccAccCu.classList.toggle('zero', active.cuVal === 0);
+
+        // 全局汇总：总 CU + 运行实例数 + 实时总消耗速率
+        const rtCards = Array.from(runtimesList?.querySelectorAll('.rt-card') || []);
+        let totalRate = 0;
+        let hasRate = false;
+        rtCards.forEach((card) => {
+          for (const chip of card.querySelectorAll('.rt-chip')) {
+            const m = chip.textContent?.match(/([\d.]+)\s*CU\/h/i);
+            if (m) {
+              totalRate += Number(m[1]);
+              hasRate = true;
+            }
+          }
+        });
+        const totalCu = parsedAccounts.reduce((sum, a) => sum + (Number.isFinite(a.cuVal) ? a.cuVal : 0), 0);
+        const totalRuntimes = rtCards.length;
+
+        if (totalRuntimes > 0) {
+          ccGlobalSummary.hidden = false;
+          ccGlobalSummary.textContent = hasRate ? `${totalRuntimes}台 · ${totalRate.toFixed(2)}/h` : `${totalRuntimes}台运行`;
+          ccGlobalSummary.classList.add('burning');
+          ccGlobalSummary.title = `全部账号合计 ${formatCuShort(totalCu)} · 当前共 ${totalRuntimes} 台运行中`;
+        } else if (parsedAccounts.length > 1) {
+          ccGlobalSummary.hidden = false;
+          ccGlobalSummary.textContent = `总 ${formatCuShort(totalCu)}`;
+          ccGlobalSummary.classList.remove('burning');
+          ccGlobalSummary.title = `全部 ${parsedAccounts.length} 个已登录账号合计可用算力`;
+        } else {
+          ccGlobalSummary.hidden = true;
+        }
+
+        // MCP 联动状态
+        ccMcpPillText.textContent = `MCP → ${active.name}`;
+
+        const menuHeaderHtml = parsedAccounts.length > 1
+          ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px 5px;font-size:10.5px;color:var(--ag-muted);border-bottom:1px solid var(--ag-border);margin-bottom:2px;"><span>全部账号 (${parsedAccounts.length})</span><span style="font-variant-numeric:tabular-nums;">合计 ${escapeHtmlLocal(formatCuShort(totalCu))}</span></div>`
+          : '';
+
+        // 渲染下拉切号菜单
+        const rowsHtml = parsedAccounts
+          .map((acc) => {
+            const tierBadge = acc.tier
+              ? `<span class="tier-badge" data-tone="${escapeHtmlLocal(acc.tierTone || 'neutral')}">${escapeHtmlLocal(acc.tier)}</span>`
+              : '';
+            const curTag = acc.isActive ? '<span class="acc-current-tag">当前</span>' : '';
+            const rtBadge = acc.rtCount > 0 ? `<span class="cc-menu-rt">${acc.rtCount}台</span>` : '';
+            const cuDisp = acc.cuVal != null ? formatCuShort(acc.cuVal) : acc.cuText;
+            return (
+              `<button type="button" class="cc-menu-item${acc.isActive ? ' active' : ''}" data-cc-pick-account="${escapeHtmlLocal(acc.id)}">` +
+                '<span class="cc-menu-left">' +
+                  `<span class="cc-menu-top"><span class="cc-menu-name">${escapeHtmlLocal(acc.name)}</span>${tierBadge}${curTag}</span>` +
+                  `<span class="cc-menu-email">${escapeHtmlLocal(acc.email)}</span>` +
+                '</span>' +
+                `<span class="cc-menu-right">${rtBadge}<span class="cc-acc-cu${acc.cuVal === 0 ? ' zero' : ''}">${escapeHtmlLocal(cuDisp)}</span></span>` +
+              '</button>'
+            );
+          })
+          .join('');
+
+        ccAccountMenu.innerHTML =
+          menuHeaderHtml +
+          rowsHtml +
+          '<div class="cc-menu-foot">' +
+            '<button type="button" class="btn btn-sm" data-cc-menu-action="add">+ 添加账号</button>' +
+            '<button type="button" class="btn btn-sm btn-ghost" data-cc-menu-action="settings">管理与 OAuth ⚙</button>' +
+          '</div>';
+      }
+
+      function renderControlStrip() {
+        const kaOn = keepAliveSwitch?.getAttribute('aria-checked') === 'true';
+        ccKeepAlivePill.classList.toggle('on', kaOn);
+        ccKeepAlivePill.disabled = Boolean(keepAliveSwitch?.disabled);
+        ccKeepAlivePillText.textContent = kaOn ? '保活 · 4m 开' : '保活 · 已关';
+
+        const proxyText = proxyModeTag?.textContent?.trim() || '直连';
+        ccProxyPillText.textContent = `代理 · ${proxyText}`;
+        ccProxyPill.classList.toggle('on', proxyText !== '直连' && proxyText !== '未开启');
+      }
+
+      function enhanceRuntimeCards() {
+        const cards = Array.from(runtimesList?.querySelectorAll('.rt-card') || []);
+        const byLabel = new Map();
+        parsedAccounts.forEach((a) => {
+          byLabel.set(a.name.toLowerCase(), a);
+          byLabel.set(a.id.toLowerCase(), a);
+          byLabel.set(a.email.toLowerCase(), a);
+        });
+        const fallbackAcc = parsedAccounts.find((a) => a.isActive) || parsedAccounts[0];
+
+        cards.forEach((card) => {
+          const meta = card.querySelector('.rt-meta');
+          if (!meta || meta.querySelector('.cc-eta-val')) return;
+
+          let rate = null;
+          for (const chip of card.querySelectorAll('.rt-chip')) {
+            const m = chip.textContent?.match(/([\d.]+)\s*CU\/h/i);
+            if (m) {
+              rate = Number(m[1]);
+              break;
+            }
+          }
+          if (!rate || rate <= 0) return;
+
+          const ownerChip = card.querySelector('.rt-acc-chip')?.textContent?.trim()?.toLowerCase() || '';
+          const ownerAcc = byLabel.get(ownerChip) || fallbackAcc;
+          if (!ownerAcc || !Number.isFinite(ownerAcc.cuVal) || ownerAcc.cuVal <= 0) return;
+
+          const eta = formatEtaHours(ownerAcc.cuVal / rate);
+          if (!eta) return;
+
+          const sep = document.createElement('span');
+          sep.className = 'cc-eta-sep';
+          sep.textContent = '·';
+          const etaEl = document.createElement('span');
+          etaEl.className = 'cc-eta-val';
+          etaEl.textContent = `续航 ${eta}`;
+          etaEl.title = `按 ${ownerAcc.name} 剩余 ${formatCuShort(ownerAcc.cuVal)} ÷ ${rate.toFixed(2)} CU/h 估算`;
+          meta.appendChild(sep);
+          meta.appendChild(etaEl);
+        });
+      }
+
+      function syncAllConsoleState() {
+        const authed = Boolean(accountsSection && !accountsSection.hidden && accountsCardList?.querySelector('.acc-card'));
+        const addingAccount = Boolean(addAccountDrawer && !addAccountDrawer.hidden);
+        const hasRuntimes = Boolean(runtimesList?.querySelector('.rt-card'));
+        const queueRunning = Boolean(
+          (queueStatusBox && !queueStatusBox.hidden) ||
+          /停止/.test(queueActionBtn?.textContent || '')
+        );
+
+        document.body.classList.toggle('cc-authed', authed);
+        document.body.classList.toggle('cc-adding-account', addingAccount);
+        document.body.classList.toggle('cc-has-runtimes', hasRuntimes);
+        document.body.classList.toggle('cc-queue-running', queueRunning);
+
+        if (queueHintEl) {
+          const expanded = document.body.classList.contains('cc-queue-expanded');
+          queueHintEl.textContent = expanded ? '收起 ▴' : '展开 ▾';
+        }
+
+        // 版本更新小红点提示
+        const hasUpdate = Boolean(updateStatusTag && !updateStatusTag.hidden);
+        if (pluginVersion) {
+          pluginVersion.classList.toggle('cc-has-update', viewMode === 'console' && hasUpdate);
+          pluginVersion.title = hasUpdate ? `发现新版本 ${updateStatusTag.textContent}，点击前往更新` : '';
+        }
+
+        if (authed) {
+          renderAccountBarAndMenu();
+          renderControlStrip();
+          enhanceRuntimeCards();
+        } else {
+          setMenuOpen(false);
+        }
+      }
+
+      function scheduleSync() {
+        if (syncScheduled) return;
+        syncScheduled = true;
+        requestAnimationFrame(() => {
+          syncScheduled = false;
+          syncAllConsoleState();
+        });
+      }
+
+      // 事件绑定
+      modeSwitch.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('[data-cc-mode]');
+        if (!btn) return;
+        applyViewMode(btn.getAttribute('data-cc-mode'));
+      });
+
+      pluginVersion?.addEventListener('click', () => {
+        if (!pluginVersion.classList.contains('cc-has-update')) return;
+        applyViewMode('classic');
+        setTimeout(() => updateCard?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      });
+
+      ccAccountTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setMenuOpen(!menuOpen);
+      });
+
+      ccQuickAddBtn.addEventListener('click', () => {
+        setMenuOpen(false);
+        openAddAccountBtn?.click();
+      });
+
+      ccAccountMenu.addEventListener('click', (e) => {
+        const actBtn = e.target.closest?.('[data-cc-menu-action]');
+        if (actBtn) {
+          const act = actBtn.getAttribute('data-cc-menu-action');
+          setMenuOpen(false);
+          if (act === 'add') openAddAccountBtn?.click();
+          else if (act === 'settings') settingsToggleBtn?.click();
+          return;
+        }
+        const item = e.target.closest?.('[data-cc-pick-account]');
+        if (!item) return;
+        const targetId = item.getAttribute('data-cc-pick-account');
+        setMenuOpen(false);
+        const card = Array.from(accountsCardList?.querySelectorAll('.acc-card') || []).find(
+          (c) => c.getAttribute('data-card-account') === targetId
+        );
+        const switchBtn = card?.querySelector('[data-acc-switch]');
+        if (switchBtn) switchBtn.click();
+      });
+
+      ccKeepAlivePill.addEventListener('click', () => {
+        keepAliveSwitch?.click();
+      });
+
+      ccProxyPill.addEventListener('click', () => {
+        settingsToggleBtn?.click();
+        setTimeout(() => proxySettingsCard?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+      });
+
+      // 点击空白或按 Esc 关闭切号下拉菜单
+      document.addEventListener('click', (e) => {
+        if (menuOpen && !accountWrap.contains(e.target)) {
+          setMenuOpen(false);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && menuOpen) setMenuOpen(false);
+      });
+
+      // 控制台模式下为「释放」按钮加两段式防误触确认（捕获阶段拦截）
+      runtimesList?.addEventListener(
+        'click',
+        (e) => {
+          if (!document.body.classList.contains('console-mode')) return;
+          const btn = e.target.closest?.('[data-action="delete-rt"]');
+          if (!btn || btn.disabled) return;
+          if (btn.dataset.ccConfirm === '1') {
+            clearTimeout(Number(btn.dataset.ccTimer || 0));
+            delete btn.dataset.ccConfirm;
+            delete btn.dataset.ccTimer;
+            btn.classList.remove('cc-confirm-armed');
+            btn.textContent = btn.dataset.ccOrigText || '释放';
+            return;
+          }
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          btn.dataset.ccOrigText = btn.textContent || '释放';
+          btn.dataset.ccConfirm = '1';
+          btn.classList.add('cc-confirm-armed');
+          btn.textContent = '确认释放?';
+          const timer = setTimeout(() => {
+            if (!btn.isConnected) return;
+            delete btn.dataset.ccConfirm;
+            delete btn.dataset.ccTimer;
+            btn.classList.remove('cc-confirm-armed');
+            btn.textContent = btn.dataset.ccOrigText || '释放';
+          }, 3500);
+          btn.dataset.ccTimer = String(timer);
+        },
+        true
+      );
+
+      // 监听原生视图变化自动同步
+      const mo = new MutationObserver(() => scheduleSync());
+      [accountsCardList, runtimesList, proxyModeTag, updateStatusTag].forEach((node) => {
+        if (node) mo.observe(node, { childList: true, subtree: true, characterData: true, attributes: true });
+      });
+      [accountsSection, addAccountDrawer, runtimesSection, queueSection, queueStatusBox, keepAliveSwitch].forEach((node) => {
+        if (node) mo.observe(node, { attributes: true, attributeFilter: ['hidden', 'aria-checked', 'disabled'] });
+      });
+      if (queueActionBtn) {
+        mo.observe(queueActionBtn, { childList: true, characterData: true, subtree: true });
+      }
+
+      applyViewMode(viewMode);
+    })();
+  </script>
+  <!-- === CUSTOM CONSOLE OVERLAY END === -->
 </body>
 </html>
