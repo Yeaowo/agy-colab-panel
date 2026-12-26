@@ -29,7 +29,10 @@ export function isWslEnv(platform = process.platform, release = os.release()) {
   return platform === 'linux' && /microsoft|wsl/i.test(String(release || ''));
 }
 
-export function normalizeUserDirInput(rawInput, { wsl = isWslEnv(), homeDir = os.homedir() } = {}) {
+export function normalizeUserDirInput(
+  rawInput,
+  { wsl = isWslEnv(), platform = process.platform, homeDir = os.homedir() } = {}
+) {
   let s = String(rawInput || '').trim();
   if (!s) return '';
   if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
@@ -40,6 +43,21 @@ export function normalizeUserDirInput(rawInput, { wsl = isWslEnv(), homeDir = os
   // Remove Windows extended path prefix \\?\ if pasted from config
   if (s.startsWith('\\\\?\\')) {
     s = s.slice(4);
+  }
+
+  // Handle WSL UNC path (\\wsl.localhost\<distro>\... or \\wsl$\<distro>\...)
+  const wslUnc = s.match(/^\\\\(?:wsl\.localhost|wsl\$)\\[^\\]+(?:\\(.*))?$/i);
+  if (wslUnc) {
+    if (wsl) {
+      const rest = (wslUnc[1] || '').replace(/\\/g, '/').replace(/^\/+/, '');
+      return rest ? path.posix.normalize(`/${rest}`).replace(/\/+$/, '') : '/';
+    }
+    return s.replace(/\\+$/, '');
+  }
+
+  // Preserve generic Windows UNC paths on Windows
+  if (platform === 'win32' && s.startsWith('\\\\')) {
+    return s.replace(/\\+$/, '');
   }
 
   // Expand ~
@@ -75,9 +93,13 @@ export function toWindowsDisplayPath(dirPath) {
 
 export function sameDirPath(a, b) {
   if (!a || !b) return false;
-  const na = path.resolve(String(a)).replace(/[\\/]+$/, '');
-  const nb = path.resolve(String(b)).replace(/[\\/]+$/, '');
-  if (process.platform === 'win32' || na.startsWith('/mnt/') || nb.startsWith('/mnt/')) {
+  const sa = String(a).trim();
+  const sb = String(b).trim();
+  const isUncA = sa.startsWith('\\\\');
+  const isUncB = sb.startsWith('\\\\');
+  const na = isUncA ? sa.replace(/\\+$/, '') : path.resolve(sa).replace(/[\\/]+$/, '');
+  const nb = isUncB ? sb.replace(/\\+$/, '') : path.resolve(sb).replace(/[\\/]+$/, '');
+  if (process.platform === 'win32' || isUncA || isUncB || na.startsWith('/mnt/') || nb.startsWith('/mnt/')) {
     return na.toLowerCase() === nb.toLowerCase();
   }
   return na === nb;
@@ -280,6 +302,47 @@ export function detectWindowsUserHomesInWsl({ usersRoot = '/mnt/c/Users', useCmd
   return results;
 }
 
+export function detectRunningWslHomesOnWindows({ useWslProbe = true } = {}) {
+  if (!useWslProbe || process.platform !== 'win32') return [];
+  const results = [];
+  let distros = [];
+  try {
+    const raw = execFileSync('wsl.exe', ['-l', '--running', '-q'], {
+      timeout: 2000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const text = raw.includes(0) ? raw.toString('utf16le') : raw.toString('utf8');
+    distros = text
+      .split(/\r?\n/)
+      .map((s) => s.replace(/\0/g, '').trim())
+      .filter((s) => s && !/^docker-desktop/i.test(s));
+  } catch {
+    return [];
+  }
+
+  for (const distro of distros) {
+    const homeRoot = `\\\\wsl.localhost\\${distro}\\home`;
+    try {
+      if (!fs.existsSync(homeRoot)) continue;
+      const entries = fs
+        .readdirSync(homeRoot, { withFileTypes: true })
+        .filter((e) => e.isDirectory() && !e.name.startsWith('.'));
+      const withGemini = entries.filter((e) => fs.existsSync(`${homeRoot}\\${e.name}\\.gemini`));
+      const picked = withGemini.length ? withGemini : entries.slice(0, 2);
+      for (const e of picked) {
+        results.push({
+          distro,
+          wslUser: e.name,
+          homeDir: `${homeRoot}\\${e.name}`,
+        });
+      }
+    } catch {}
+  }
+
+  return results;
+}
+
 function readDirAccounts(dirPath, defaultScope = '') {
   const accPath = path.join(dirPath, 'accounts.json');
   const raw = readJsonSafe(accPath, null);
@@ -364,9 +427,13 @@ export function discoverStorageLocations({
   localDataDir = resolveLocalDataDir(),
   sharedDataDir = '',
   homeDir = os.homedir(),
+  platform = process.platform,
   wsl = isWslEnv(),
+  wslDistroName = process.env.WSL_DISTRO_NAME || '',
   winUsersRoot = '/mnt/c/Users',
   useCmdProbe = true,
+  useWslProbe = true,
+  wslHomesOverride = null,
   extraDirs = [],
 } = {}) {
   const state = sharedDataDir
@@ -379,50 +446,37 @@ export function discoverStorageLocations({
 
   function addLoc(dirPath, meta) {
     if (!dirPath) return;
-    const norm = path.resolve(dirPath).replace(/[\\/]+$/, '');
-    const key = process.platform === 'win32' || norm.startsWith('/mnt/') ? norm.toLowerCase() : norm;
+    const rawStr = String(dirPath).trim();
+    const isUnc = rawStr.startsWith('\\\\');
+    const norm = isUnc ? rawStr.replace(/\\+$/, '') : path.resolve(rawStr).replace(/[\\/]+$/, '');
+    const key = platform === 'win32' || isUnc || norm.startsWith('/mnt/') ? norm.toLowerCase() : norm;
     if (seen.has(key)) return;
     seen.add(key);
     rawCandidates.push({ path: norm, ...meta });
   }
 
-  // 1. Current active custom shared dir (if distinct)
-  if (activeDir && !sameDirPath(activeDir, localDataDir)) {
-    addLoc(activeDir, {
-      id: 'active_shared',
-      label: toWindowsDisplayPath(activeDir) ? '当前共享目录 (Windows)' : '当前自定义共享目录',
-      kind: 'custom',
-    });
-  }
+  const wslTag = wslDistroName ? `WSL (${wslDistroName})` : 'WSL';
+  const envPrefix = wsl ? wslTag : platform === 'win32' ? 'Windows' : '本机';
 
-  // 2. Local Antigravity sidecar dir
+  // 1. Current environment's 2 canonical directories: Antigravity + Codex/通用
   const agyDir = getDefaultAntigravityDataDir(homeDir);
   addLoc(agyDir, {
     id: 'local_antigravity',
-    label: wsl ? 'WSL · Antigravity 面板目录' : '本机 Antigravity 面板目录',
+    label: `${envPrefix} · Antigravity 目录`,
     kind: 'antigravity',
   });
 
-  // 3. Local generic / Codex plugin_data dir
   const pluginDataDir = getDefaultPluginDataDir(homeDir);
   addLoc(pluginDataDir, {
     id: 'local_plugin_data',
-    label: wsl ? 'WSL · 通用 / 独立目录' : '本机通用 / Codex 目录',
+    label: `${envPrefix} · Codex / 通用目录`,
     kind: 'plugin_data',
   });
 
-  // 4. Local data dir itself (if custom env var)
-  addLoc(localDataDir, {
-    id: 'local_runtime',
-    label: '当前进程默认目录',
-    kind: 'plugin_data',
-  });
-
-  // 5. Cross-OS Windows host user dirs when running inside WSL
+  // 2. Cross-OS Windows host directories when running inside WSL (always show both Antigravity + Codex/通用)
   if (wsl) {
     const winHomes = detectWindowsUserHomesInWsl({ usersRoot: winUsersRoot, useCmdProbe });
     for (const wh of winHomes) {
-      const winPluginData = path.posix.join(wh.homeDir, '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel');
       const winAgyData = path.posix.join(
         wh.homeDir,
         '.gemini',
@@ -432,19 +486,57 @@ export function discoverStorageLocations({
         'colab',
         'data'
       );
-      addLoc(winPluginData, {
-        id: `win_plugin_${wh.winUser}`,
-        label: `Windows (${wh.winUser}) · 通用 / Codex 目录`,
+      const winPluginData = path.posix.join(wh.homeDir, '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel');
+      addLoc(winAgyData, {
+        id: `win_agy_${wh.winUser}`,
+        label: `Windows (${wh.winUser}) · Antigravity 目录`,
         kind: 'windows_host',
       });
-      if (fs.existsSync(winAgyData)) {
-        addLoc(winAgyData, {
-          id: `win_agy_${wh.winUser}`,
-          label: `Windows (${wh.winUser}) · Antigravity 目录`,
-          kind: 'windows_host',
-        });
-      }
+      addLoc(winPluginData, {
+        id: `win_plugin_${wh.winUser}`,
+        label: `Windows (${wh.winUser}) · Codex / 通用目录`,
+        kind: 'windows_host',
+      });
     }
+  }
+
+  // 3. Cross-OS running WSL directories when running natively on Windows (always show both Antigravity + Codex/通用)
+  if (!wsl && platform === 'win32') {
+    const wslHomes = Array.isArray(wslHomesOverride)
+      ? wslHomesOverride
+      : detectRunningWslHomesOnWindows({ useWslProbe });
+    for (const wh of wslHomes) {
+      const baseHome = String(wh.homeDir || '').replace(/\\+$/, '');
+      if (!baseHome) continue;
+      const wslAgyData = `${baseHome}\\.gemini\\antigravity\\sidecar_data\\agy-colab-panel\\colab\\data`;
+      const wslPluginData = `${baseHome}\\.gemini\\antigravity\\plugin_data\\agy-colab-panel`;
+      addLoc(wslAgyData, {
+        id: `wsl_agy_${wh.distro}_${wh.wslUser}`,
+        label: `WSL (${wh.distro}) · Antigravity 目录`,
+        kind: 'wsl_guest',
+      });
+      addLoc(wslPluginData, {
+        id: `wsl_plugin_${wh.distro}_${wh.wslUser}`,
+        label: `WSL (${wh.distro}) · Codex / 通用目录`,
+        kind: 'wsl_guest',
+      });
+    }
+  }
+
+  // 4. Local runtime dir itself (only if set to a custom env path outside standard dirs)
+  addLoc(localDataDir, {
+    id: 'local_runtime',
+    label: '当前进程默认目录',
+    kind: 'plugin_data',
+  });
+
+  // 5. Current active custom shared dir (only if outside all canonical dirs above)
+  if (activeDir) {
+    addLoc(activeDir, {
+      id: 'active_shared',
+      label: toWindowsDisplayPath(activeDir) ? '自定义共享目录 (Windows)' : '自定义共享目录',
+      kind: 'custom',
+    });
   }
 
   for (const extra of extraDirs) {
@@ -463,13 +555,10 @@ export function discoverStorageLocations({
     })
   );
 
-  // Order: active first, then directories that contain data, then Windows host target, then empty dirs
+  // Order: active first, then directories that contain data, then canonical order
   inspected.sort((a, b) => {
     if (a.is_active !== b.is_active) return a.is_active ? -1 : 1;
     if (a.has_data !== b.has_data) return a.has_data ? -1 : 1;
-    if ((a.kind === 'windows_host') !== (b.kind === 'windows_host')) {
-      return a.kind === 'windows_host' ? -1 : 1;
-    }
     return b.account_count - a.account_count;
   });
 

@@ -32,6 +32,59 @@ test('normalizeUserDirInput converts Windows paths under WSL and strips extended
     toWindowsDisplayPath('/mnt/c/Users/Alice/.gemini/antigravity/plugin_data/agy-colab-panel'),
     'C:\\Users\\Alice\\.gemini\\antigravity\\plugin_data\\agy-colab-panel'
   );
+  assert.equal(
+    normalizeUserDirInput('\\\\wsl.localhost\\Ubuntu-22.04\\home\\alice\\.gemini\\antigravity\\plugin_data\\agy-colab-panel', { wsl: true }),
+    '/home/alice/.gemini/antigravity/plugin_data/agy-colab-panel'
+  );
+  assert.equal(
+    normalizeUserDirInput('\\\\wsl.localhost\\Ubuntu-22.04\\home\\alice\\.gemini\\antigravity\\plugin_data\\agy-colab-panel\\', { wsl: false, platform: 'win32' }),
+    '\\\\wsl.localhost\\Ubuntu-22.04\\home\\alice\\.gemini\\antigravity\\plugin_data\\agy-colab-panel'
+  );
+});
+
+test('discoverStorageLocations shows all 4 canonical slots across Windows and WSL without hiding empty Antigravity slot', () => {
+  const root = makeTmpDir();
+  try {
+    const fakeWslHome = path.join(root, 'wsl-home');
+    const fakeWinUsers = path.join(root, 'win-users');
+    const fakeWinUser = path.join(fakeWinUsers, 'Alice');
+    fs.mkdirSync(path.join(fakeWslHome, '.gemini'), { recursive: true });
+    fs.mkdirSync(path.join(fakeWinUser, '.gemini'), { recursive: true });
+
+    const wslLocs = discoverStorageLocations({
+      localDataDir: path.join(fakeWslHome, '.gemini', 'antigravity', 'sidecar_data', 'agy-colab-panel', 'colab', 'data'),
+      sharedDataDir: path.join(fakeWinUser, '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel'),
+      homeDir: fakeWslHome,
+      platform: 'linux',
+      wsl: true,
+      wslDistroName: 'Ubuntu-22.04',
+      winUsersRoot: fakeWinUsers,
+      useCmdProbe: false,
+    });
+    const labels = wslLocs.map((l) => l.label);
+    assert.ok(labels.includes('WSL (Ubuntu-22.04) · Antigravity 目录'));
+    assert.ok(labels.includes('WSL (Ubuntu-22.04) · Codex / 通用目录'));
+    assert.ok(labels.includes('Windows (Alice) · Antigravity 目录'));
+    assert.ok(labels.includes('Windows (Alice) · Codex / 通用目录'));
+    assert.equal(wslLocs[0].label, 'Windows (Alice) · Codex / 通用目录');
+    assert.equal(wslLocs[0].is_active, true);
+
+    const winLocs = discoverStorageLocations({
+      localDataDir: path.join(fakeWinUser, '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel'),
+      sharedDataDir: path.join(fakeWinUser, '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel'),
+      homeDir: fakeWinUser,
+      platform: 'win32',
+      wsl: false,
+      wslHomesOverride: [{ distro: 'Ubuntu-22.04', wslUser: 'alice', homeDir: '\\\\wsl.localhost\\Ubuntu-22.04\\home\\alice' }],
+    });
+    const winLabels = winLocs.map((l) => l.label);
+    assert.ok(winLabels.includes('Windows · Antigravity 目录'));
+    assert.ok(winLabels.includes('Windows · Codex / 通用目录'));
+    assert.ok(winLabels.includes('WSL (Ubuntu-22.04) · Antigravity 目录'));
+    assert.ok(winLabels.includes('WSL (Ubuntu-22.04) · Codex / 通用目录'));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test('writeJsonSafe follows symlinks without breaking the symlink target', () => {
