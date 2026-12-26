@@ -4109,9 +4109,15 @@
 
     /* 控制台模式全局质感重塑（!important 覆盖 preload.js 注入的内联 body 样式） */
     html:has(body.console-mode) {
-      background: var(--cc-canvas) !important;
+      background: #090a0c !important;
+      color-scheme: dark;
+    }
+    html:has(body.console-mode.cc-light) {
+      background: #f8f9fa !important;
+      color-scheme: light;
     }
     body.console-mode {
+      min-height: 100vh !important;
       background: var(--cc-canvas) !important;
       color: var(--cc-fg) !important;
       padding: 10px 12px 14px !important;
@@ -4596,7 +4602,7 @@
       font: inherit;
       color: var(--cc-fg-2);
       cursor: pointer;
-      text-decoration: underline dotted rgba(255, 255, 255, 0.22);
+      text-decoration: underline dotted var(--cc-border-strong);
       text-underline-offset: 2px;
     }
     .cc-id-btn:hover { color: var(--cc-fg); }
@@ -4703,13 +4709,13 @@
     }
     .cc-chart-head {
       position: absolute;
-      right: 2px;
+      right: 1.5%;
       width: 5px;
       height: 5px;
       border-radius: 50%;
       background: var(--dot-c, #38bdf8);
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-c, #38bdf8) 26%, transparent);
-      transform: translateY(-50%);
+      transform: translate(50%, -50%);
       pointer-events: none;
     }
     .cc-chart-scale {
@@ -4742,8 +4748,8 @@
       background: rgba(255, 255, 255, 0.07);
       overflow: hidden;
     }
-    @media (prefers-color-scheme: light) {
-      .cc-bar { background: rgba(15, 23, 42, 0.08); }
+    body.console-mode.cc-light .cc-bar {
+      background: rgba(15, 23, 42, 0.08);
     }
     .cc-bar-fill {
       height: 100%;
@@ -4751,8 +4757,8 @@
       background: #e4e4e7;
       transition: width 220ms ease;
     }
-    @media (prefers-color-scheme: light) {
-      .cc-bar-fill { background: #334155; }
+    body.console-mode.cc-light .cc-bar-fill {
+      background: #334155;
     }
     .cc-bar-fill.ok { background: var(--cc-emerald); }
     .cc-bar-fill.warn { background: var(--cc-amber); }
@@ -4947,33 +4953,58 @@
       border-color: var(--cc-border);
       color: var(--cc-fg);
     }
+    .cc-cat-hint {
+      margin-left: auto;
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      white-space: nowrap;
+      opacity: 0.8;
+    }
 
     /* 单列可滚动硬件规格列表（一行一个，完整展示硬件参数与额度参考） */
+    .cc-spec-wrap {
+      position: relative;
+    }
+    .cc-spec-wrap.has-more::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 8px;
+      bottom: 0;
+      height: 22px;
+      background: linear-gradient(to bottom, transparent, var(--cc-panel));
+      pointer-events: none;
+      border-radius: 0 0 6px 6px;
+    }
     .cc-spec-grid {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 278px;
+      max-height: 292px;
       overflow-y: auto;
-      padding-right: 3px;
+      padding: 1px 4px 2px 0;
       scrollbar-width: thin;
-      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+      scrollbar-color: rgba(148, 163, 184, 0.34) transparent;
+    }
+    body.console-mode.cc-light .cc-spec-grid {
+      scrollbar-color: rgba(15, 23, 42, 0.28) transparent;
     }
     .cc-spec-grid::-webkit-scrollbar { width: 5px; }
     .cc-spec-grid::-webkit-scrollbar-track { background: transparent; }
     .cc-spec-grid::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(148, 163, 184, 0.34);
       border-radius: 999px;
     }
     body.console-mode.cc-light .cc-spec-grid::-webkit-scrollbar-thumb {
-      background: rgba(15, 23, 42, 0.18);
+      background: rgba(15, 23, 42, 0.28);
     }
     .cc-spec-card {
       position: relative;
       appearance: none;
       width: 100%;
       text-align: left;
-      padding: 9px 10px;
+      padding: 8px 10px;
       border-radius: 6px;
       background: var(--cc-well);
       border: 1px solid var(--cc-border-soft);
@@ -4981,12 +5012,12 @@
       cursor: pointer;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       min-width: 0;
       font-family: inherit;
       font-size: 12px;
       flex: none;
-      transition: background 130ms ease, border-color 130ms ease;
+      transition: background 130ms ease, border-color 130ms ease, box-shadow 130ms ease;
     }
     .cc-spec-card:hover:not(:disabled) {
       background: var(--cc-elev);
@@ -4994,8 +5025,13 @@
     }
     .cc-spec-card.selected {
       background: var(--cc-elev);
-      border-color: var(--cc-border-strong);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      border-color: rgba(52, 211, 153, 0.45);
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.14);
+    }
+    body.console-mode.cc-light .cc-spec-card.selected {
+      background: #ffffff;
+      border-color: rgba(15, 23, 42, 0.42);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
     .cc-spec-card:disabled {
       opacity: 0.42;
@@ -5005,13 +5041,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       min-width: 0;
     }
     .cc-spec-left {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       min-width: 0;
       flex: 1 1 auto;
     }
@@ -5029,7 +5065,7 @@
       box-shadow: 0 0 6px var(--cc-emerald);
     }
     .cc-spec-name {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 650;
       color: var(--cc-fg);
       white-space: nowrap;
@@ -5039,7 +5075,7 @@
     .cc-spec-shape {
       font-family: var(--cc-mono);
       font-size: 9px;
-      padding: 1px 5px;
+      padding: 1px 4px;
       border-radius: 3px;
       border: 1px solid var(--cc-border);
       color: var(--cc-muted);
@@ -5048,6 +5084,7 @@
     .cc-spec-shape.highmem {
       color: var(--cc-fg-2);
       background: var(--cc-panel);
+      border-color: var(--cc-border-strong);
     }
     .cc-spec-rate {
       font-family: var(--cc-mono);
@@ -5064,13 +5101,15 @@
     .cc-spec-specs {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 4px 6px;
-      padding-left: 13px;
+      gap: 4px;
+      padding-left: 12px;
       font-family: var(--cc-mono);
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--cc-fg-2);
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .cc-spec-vram-hi {
       color: var(--cc-fg);
@@ -5081,7 +5120,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding-left: 13px;
+      padding-left: 12px;
       font-size: 10px;
       color: var(--cc-muted);
     }
@@ -5107,21 +5146,6 @@
       color: var(--cc-muted);
       opacity: 0.78;
       padding: 0 2px;
-    }
-    .cc-spec-vram {
-      font-family: var(--cc-mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--cc-fg-2);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .cc-spec-meta {
-      font-family: var(--cc-mono);
-      font-size: 9.5px;
-      color: var(--cc-muted);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -5195,8 +5219,9 @@
       border: 1px solid var(--cc-border);
       overflow: hidden;
     }
-    @media (prefers-color-scheme: light) {
-      .cc-term-box { background: #0f172a; border-color: #1e293b; }
+    body.console-mode.cc-light .cc-term-box {
+      background: #0f172a;
+      border-color: #1e293b;
     }
     .cc-term-hdr {
       display: flex;
@@ -5279,11 +5304,12 @@
 
     /* 窄屏适配 */
     @media (max-width: 390px) {
+      body.console-mode .ver-chip { display: none; }
+      body.console-mode .cc-mode-btn { padding: 4px 6px; }
       .cc-gauges { grid-template-columns: 1fr; }
       .cc-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .cc-kv-cell:nth-child(3) { border-left: 0; border-top: 1px solid var(--cc-border-soft); }
       .cc-kv-cell:nth-child(4) { border-top: 1px solid var(--cc-border-soft); }
-      .cc-spec-grid { grid-template-columns: 1fr; }
     }
   </style>
 
@@ -5301,27 +5327,27 @@
         H100: {
           rank: 1000,
           title: 'NVIDIA H100',
-          vram: '80 GB HBM3',
-          ramStd: '~167 GB RAM',
-          ramHigh: '~167 GB RAM',
+          vram: '80G HBM3',
+          ramStd: '167G RAM',
+          ramHigh: '167G RAM',
           vcpu: '12 vCPU',
           arch: 'Hopper',
-          useStd: '旗舰级大模型训练与高吞吐推理',
-          useHigh: '旗舰级大模型训练与高吞吐推理',
+          useStd: '旗舰大模型训练与高吞吐推理',
+          useHigh: '旗舰大模型训练与高吞吐推理',
           refRangeStd: [15.0, 18.5],
           refRangeHigh: [16.0, 20.0],
           cat: 'GPU',
         },
         G4: {
           rank: 900,
-          title: 'NVIDIA G4 · RTX PRO 6000',
-          vram: '96 GB GDDR7',
-          ramStd: '~160 GB RAM',
-          ramHigh: '~160 GB RAM',
+          title: 'RTX PRO 6000 (G4)',
+          vram: '96G GDDR7',
+          ramStd: '160G RAM',
+          ramHigh: '160G RAM',
           vcpu: '12+ vCPU',
           arch: 'Blackwell',
-          useStd: '96G 超大显存 LLM / 多模态微调与推理',
-          useHigh: '96G 超大显存 LLM / 多模态微调与推理',
+          useStd: '96G 超大显存 LLM / 多模态微调',
+          useHigh: '96G 超大显存 LLM / 多模态微调',
           refRangeStd: [8.5, 9.8],
           refRangeHigh: [9.0, 10.5],
           cat: 'GPU',
@@ -5329,10 +5355,10 @@
         A100: {
           rank: 800,
           title: 'NVIDIA A100',
-          vram: '40 GB HBM2e',
-          vramHigh: '40 / 80 GB HBM2e',
-          ramStd: '~40 GB RAM',
-          ramHigh: '~83 GB RAM',
+          vram: '40G HBM2e',
+          vramHigh: '40/80G HBM2e',
+          ramStd: '40G RAM',
+          ramHigh: '83G RAM',
           vcpu: '12 vCPU',
           arch: 'Ampere',
           useStd: '通用大模型训练、微调与科学计算',
@@ -5344,13 +5370,13 @@
         V6E1: {
           rank: 700,
           title: 'TPU v6e-1',
-          vram: '32 GB HBM',
-          ramStd: '~173 GB RAM',
-          ramHigh: '~173 GB RAM',
+          vram: '32G HBM',
+          ramStd: '173G RAM',
+          ramHigh: '173G RAM',
           vcpu: 'Cloud TPU',
           arch: 'Trillium',
-          useStd: '大规模 JAX / PyTorch XLA 训练加速',
-          useHigh: '大规模 JAX / PyTorch XLA 训练加速',
+          useStd: '大规模 JAX / PyTorch XLA 训练',
+          useHigh: '大规模 JAX / PyTorch XLA 训练',
           refRangeStd: [3.8, 4.6],
           refRangeHigh: [4.0, 5.0],
           cat: 'TPU',
@@ -5358,12 +5384,12 @@
         L4: {
           rank: 600,
           title: 'NVIDIA L4',
-          vram: '24 GB GDDR6',
-          ramStd: '~53 GB RAM',
-          ramHigh: '~62 GB RAM',
+          vram: '24G GDDR6',
+          ramStd: '53G RAM',
+          ramHigh: '62G RAM',
           vcpu: '12 vCPU',
-          arch: 'Ada Lovelace',
-          useStd: '高性价比 LoRA 微调、图像/视频与推理',
+          arch: 'Ada',
+          useStd: '高性价比 LoRA 微调、图像与推理',
           useHigh: '高性价比 LoRA 微调与大内存推理',
           refRangeStd: [1.5, 3.0],
           refRangeHigh: [1.8, 3.4],
@@ -5372,9 +5398,9 @@
         V5E1: {
           rank: 500,
           title: 'TPU v5e-1',
-          vram: '16 GB HBM',
-          ramStd: '~47 GB RAM',
-          ramHigh: '~47 GB RAM',
+          vram: '16G HBM',
+          ramStd: '47G RAM',
+          ramHigh: '47G RAM',
           vcpu: 'Cloud TPU',
           arch: 'v5e',
           useStd: '高性价比 JAX / PyTorch TPU 实验',
@@ -5386,9 +5412,9 @@
         T4: {
           rank: 400,
           title: 'NVIDIA T4',
-          vram: '16 GB GDDR6',
-          ramStd: '~13 GB RAM',
-          ramHigh: '~51 GB RAM',
+          vram: '16G GDDR6',
+          ramStd: '13G RAM',
+          ramHigh: '51G RAM',
           vcpu: '2 / 8 vCPU',
           arch: 'Turing',
           useStd: '入门级 GPU 调试、轻量推理与教学',
@@ -5401,12 +5427,12 @@
           rank: 100,
           title: 'CPU 计算节点',
           vram: '无独立 GPU',
-          ramStd: '~13 GB RAM',
-          ramHigh: '~51 GB RAM',
+          ramStd: '13G RAM',
+          ramHigh: '51G RAM',
           vcpu: '2 / 8 vCPU',
           arch: 'x86_64',
-          useStd: '极低消耗 · 轻量脚本、爬虫与代码调试',
-          useHigh: '极低消耗 · 大内存数据清洗与预处理',
+          useStd: '极低消耗 · 轻量脚本与代码调试',
+          useHigh: '极低消耗 · 大内存数据清洗预处理',
           refRangeStd: [0.07, 0.14],
           refRangeHigh: [0.10, 0.22],
           cat: 'CPU',
@@ -5729,8 +5755,10 @@
           '</div>' +
           '<div class="cc-deploy-body" id="ccDeployBody">' +
             '<div class="cc-cat-tabs" id="ccCatTabs"></div>' +
-            '<div class="cc-spec-grid" id="ccSpecGrid"></div>' +
-            '<div class="cc-rate-note">* 硬件按算力从高到低排列；标「实测」为本机实际费率，其余为动态计费参考区间</div>' +
+            '<div class="cc-spec-wrap" id="ccSpecWrap">' +
+              '<div class="cc-spec-grid" id="ccSpecGrid"></div>' +
+            '</div>' +
+            '<div class="cc-rate-note">* 按算力降序 · 绿字为本机实测，其余为动态计费参考</div>' +
             '<div class="cc-launch-row">' +
               '<label class="cc-interval-field" title="排队轮询间隔（15~300 秒）">' +
                 '<span>轮询</span>' +
@@ -5791,6 +5819,7 @@
       const ccDeployStatusBadge = document.getElementById('ccDeployStatusBadge');
       const ccDeployToggleTxt = document.getElementById('ccDeployToggleTxt');
       const ccCatTabs = document.getElementById('ccCatTabs');
+      const ccSpecWrap = document.getElementById('ccSpecWrap');
       const ccSpecGrid = document.getElementById('ccSpecGrid');
       const ccIntervalInput = document.getElementById('ccIntervalInput');
       const ccLaunchCta = document.getElementById('ccLaunchCta');
@@ -5851,11 +5880,19 @@
       }
 
       function detectHostTheme() {
+        const prevLight = document.body.classList.contains('cc-light');
+        let nextLight = null;
         try {
-          const rootBg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
-          if (rootBg) {
+          const rootStyle = getComputedStyle(document.documentElement);
+          const bodyStyle = getComputedStyle(document.body);
+          const candidate =
+            rootStyle.getPropertyValue('--background').trim() ||
+            bodyStyle.getPropertyValue('--background').trim() ||
+            rootStyle.getPropertyValue('--vscode-sideBar-background').trim() ||
+            rootStyle.getPropertyValue('--vscode-editor-background').trim();
+          if (candidate) {
             const probe = document.createElement('span');
-            probe.style.color = rootBg;
+            probe.style.color = candidate;
             probe.style.display = 'none';
             document.body.appendChild(probe);
             const rgb = getComputedStyle(probe).color;
@@ -5863,13 +5900,15 @@
             const m = rgb.match(/\d+/g);
             if (m && m.length >= 3) {
               const lum = (0.299 * Number(m[0]) + 0.587 * Number(m[1]) + 0.114 * Number(m[2])) / 255;
-              document.body.classList.toggle('cc-light', lum > 0.62);
-              return;
+              nextLight = lum > 0.62;
             }
           }
         } catch {}
-        const isLight = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
-        document.body.classList.toggle('cc-light', isLight);
+        if (nextLight == null) {
+          nextLight = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        }
+        document.body.classList.toggle('cc-light', nextLight);
+        if (nextLight !== prevLight) scheduleSync();
       }
 
       function applyViewMode(next) {
@@ -5888,6 +5927,13 @@
           window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', detectHostTheme);
         } catch {}
       }
+      // 监听宿主 preload.js 异步写入的 --background 主题变量变化，确保深/浅色实时同步
+      const themeMo = new MutationObserver(() => detectHostTheme());
+      themeMo.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class', 'data-theme'] });
+      document.addEventListener('DOMContentLoaded', () => detectHostTheme());
+      window.addEventListener('load', () => detectHostTheme());
+      setTimeout(detectHostTheme, 120);
+      setTimeout(detectHostTheme, 500);
 
       function parseAccounts() {
         return Array.from(accountsCardList?.querySelectorAll('.acc-card') || []).map((card) => {
@@ -5957,7 +6003,7 @@
               const uNum = parseNum(usedStr);
               const tNum = parseNum(totalStr);
               const utilMatch = lbl.match(/(\d+)%/);
-              displayLbl = utilMatch ? `GPU VRAM · 负载 ${utilMatch[1]}%` : 'GPU VRAM';
+              displayLbl = utilMatch ? `GPU · ${utilMatch[1]}%` : 'GPU VRAM';
               if (uNum != null && tNum && tNum > 0) {
                 displayPct = Math.min(100, Math.round((uNum / tNum) * 100));
               }
@@ -6243,20 +6289,23 @@
         const cats = ['ALL', ...['GPU', 'TPU', 'CPU'].filter((c) => options.some((o) => o.hw.cat === c))];
         if (!cats.includes(activeSpecCat)) activeSpecCat = 'ALL';
 
+        const activeCu = active && Number.isFinite(active.cuVal) ? active.cuVal : null;
+        const visibleOpts = activeSpecCat === 'ALL' ? options : options.filter((o) => o.hw.cat === activeSpecCat);
+
         if (cats.length > 2) {
           ccCatTabs.hidden = false;
-          ccCatTabs.innerHTML = cats
-            .map((c) => {
-              const label = c === 'ALL' ? `全部 (${options.length})` : c;
-              return `<button type="button" class="cc-cat-tab${activeSpecCat === c ? ' active' : ''}" data-cc-cat="${c}">${label}</button>`;
-            })
-            .join('');
+          const scrollHint = visibleOpts.length > 4 ? `<span class="cc-cat-hint">${visibleOpts.length} 项 · 滚动</span>` : '';
+          ccCatTabs.innerHTML =
+            cats
+              .map((c) => {
+                const label = c === 'ALL' ? `全部 (${options.length})` : c;
+                return `<button type="button" class="cc-cat-tab${activeSpecCat === c ? ' active' : ''}" data-cc-cat="${c}">${label}</button>`;
+              })
+              .join('') + scrollHint;
         } else {
           ccCatTabs.hidden = true;
         }
 
-        const activeCu = active && Number.isFinite(active.cuVal) ? active.cuVal : null;
-        const visibleOpts = activeSpecCat === 'ALL' ? options : options.filter((o) => o.hw.cat === activeSpecCat);
         const prevScrollTop = ccSpecGrid.scrollTop;
         ccSpecGrid.innerHTML = visibleOpts
           .map((o) => {
@@ -6274,7 +6323,7 @@
               const [lo, hi] = h.refRange;
               const loStr = lo < 1 ? lo.toFixed(2) : lo.toFixed(1).replace(/\.0$/, '');
               const hiStr = hi < 1 ? hi.toFixed(2) : hi.toFixed(1).replace(/\.0$/, '');
-              rateHtml = `<span class="cc-spec-rate" title="Colab 动态计费参考区间，以实际开机为准">参考 ~${loStr}–${hiStr} CU/h</span>`;
+              rateHtml = `<span class="cc-spec-rate" title="Colab 动态计费参考区间，以实际开机为准">~${loStr}–${hiStr} CU/h</span>`;
               if (activeCu != null && activeCu > 0) {
                 const mid = (lo + hi) / 2;
                 runwayHtml = `<span class="cc-spec-runway">约可跑 ${esc(fmtEta(activeCu / mid))}</span>`;
@@ -6296,7 +6345,6 @@
                     '<span class="cc-spec-radio"></span>' +
                     `<span class="cc-spec-name">${esc(h.title)}</span>` +
                     `<span class="cc-spec-shape${h.isHighMem ? ' highmem' : ''}">${esc(h.shapeLabel)}</span>` +
-                    `<span class="cc-spec-shape">${esc(h.cat)}</span>` +
                   '</span>' +
                   rateHtml +
                 '</div>' +
@@ -6307,6 +6355,7 @@
           })
           .join('');
         ccSpecGrid.scrollTop = prevScrollTop;
+        updateSpecScrollFade();
 
         if (document.activeElement !== ccIntervalInput && intervalInput) {
           ccIntervalInput.value = intervalInput.value || '30';
@@ -6460,6 +6509,14 @@
         activeSpecCat = btn.getAttribute('data-cc-cat') || 'ALL';
         scheduleSync();
       });
+
+      function updateSpecScrollFade() {
+        if (!ccSpecWrap || !ccSpecGrid) return;
+        const hasMore = ccSpecGrid.scrollHeight - ccSpecGrid.clientHeight - ccSpecGrid.scrollTop > 6;
+        ccSpecWrap.classList.toggle('has-more', hasMore);
+      }
+
+      ccSpecGrid.addEventListener('scroll', updateSpecScrollFade, { passive: true });
 
       ccSpecGrid.addEventListener('click', (e) => {
         const card = e.target.closest?.('[data-cc-spec]');
