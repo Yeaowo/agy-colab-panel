@@ -4003,13 +4003,64 @@
     })();
   </script>
 
-  <!-- === CUSTOM CONSOLE OVERLAY START (控制台 ⇄ 原版 一键切换) === -->
+  <!-- === CUSTOM CONSOLE OVERLAY START (Vercel / Linear 云服务器控制台 ⇄ 原版切换) === -->
   <style id="ccOverlayStyle">
+    :root {
+      --cc-canvas: #090a0c;
+      --cc-panel: #111317;
+      --cc-well: #0c0e12;
+      --cc-elev: #171a21;
+      --cc-border: rgba(255, 255, 255, 0.085);
+      --cc-border-soft: rgba(255, 255, 255, 0.055);
+      --cc-border-strong: rgba(255, 255, 255, 0.22);
+      --cc-fg: #f3f4f6;
+      --cc-fg-2: #b4b9c5;
+      --cc-muted: #717684;
+      --cc-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --cc-emerald: #10b981;
+      --cc-emerald-text: #34d399;
+      --cc-emerald-bg: rgba(16, 185, 129, 0.1);
+      --cc-emerald-border: rgba(16, 185, 129, 0.26);
+      --cc-amber: #f59e0b;
+      --cc-amber-text: #fbbf24;
+      --cc-amber-bg: rgba(245, 158, 11, 0.1);
+      --cc-red: #ef4444;
+      --cc-red-text: #f87171;
+      --cc-red-bg: rgba(239, 68, 68, 0.12);
+      --cc-cta-bg: #f3f4f6;
+      --cc-cta-fg: #090a0c;
+      --cc-cta-hover: #ffffff;
+    }
+
+    /* 浅色主题仅在系统/宿主为浅色时通过 .cc-light 激活 */
+    body.console-mode.cc-light {
+      --cc-canvas: #f8f9fa;
+      --cc-panel: #ffffff;
+      --cc-well: #f3f4f6;
+      --cc-elev: #eef0f3;
+      --cc-border: rgba(15, 23, 42, 0.11);
+      --cc-border-soft: rgba(15, 23, 42, 0.065);
+      --cc-border-strong: rgba(15, 23, 42, 0.36);
+      --cc-fg: #0f172a;
+      --cc-fg-2: #475569;
+      --cc-muted: #64748b;
+      --cc-emerald: #059669;
+      --cc-emerald-text: #047857;
+      --cc-emerald-bg: rgba(5, 150, 105, 0.08);
+      --cc-emerald-border: rgba(5, 150, 105, 0.25);
+      --cc-amber-text: #b45309;
+      --cc-red-text: #dc2626;
+      --cc-cta-bg: #0f172a;
+      --cc-cta-fg: #ffffff;
+      --cc-cta-hover: #1e293b;
+    }
+
+    /* 顶栏 控制台 | 原版 分段切换器（两模式共用） */
     .cc-mode-switch {
       display: inline-flex;
       align-items: center;
       padding: 2px;
-      border-radius: 7px;
+      border-radius: 6px;
       border: 1px solid var(--ag-border);
       background: var(--ag-surface);
       margin-right: 4px;
@@ -4019,25 +4070,25 @@
       border: 0;
       background: transparent;
       color: var(--ag-muted);
-      font: 500 10.5px/1 inherit;
-      padding: 4px 7px;
-      border-radius: 5px;
+      font-family: inherit;
+      font-size: 10.5px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 4px 8px;
+      border-radius: 4px;
       cursor: pointer;
       transition: background 140ms ease, color 140ms ease;
       white-space: nowrap;
     }
-    .cc-mode-btn:hover {
-      color: var(--ag-fg);
-    }
+    .cc-mode-btn:hover { color: var(--ag-fg); }
     .cc-mode-btn.active {
       background: var(--ag-surface-strong);
       color: var(--ag-fg);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
     }
 
     .ver-chip.cc-has-update {
       cursor: pointer;
-      color: var(--ag-green-text);
+      color: var(--cc-emerald-text);
       opacity: 1;
     }
     .ver-chip.cc-has-update::after {
@@ -4046,24 +4097,72 @@
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: var(--ag-green);
+      background: var(--cc-emerald);
       margin-left: 4px;
       vertical-align: middle;
     }
 
-    /* 仅在控制台且已登录时显示的自定义栏 */
-    .cc-only {
-      display: none !important;
+    /* 默认隐藏所有控制台定制区块（切回原版 100% 干净还原） */
+    .cc-block { display: none !important; }
+    body.console-mode.cc-authed .cc-block { display: block !important; }
+    body.console-mode.cc-authed .cc-block-flex { display: flex !important; }
+
+    /* 控制台模式全局质感重塑（!important 覆盖 preload.js 注入的内联 body 样式） */
+    html:has(body.console-mode) {
+      background: var(--cc-canvas) !important;
     }
-    body.console-mode.cc-authed .cc-only {
-      display: block !important;
+    body.console-mode {
+      background: var(--cc-canvas) !important;
+      color: var(--cc-fg) !important;
+      padding: 10px 12px 14px !important;
+      margin: 0 !important;
     }
-    body.console-mode.cc-authed .cc-only-flex {
-      display: flex !important;
+    body.console-mode .app {
+      gap: 10px;
+    }
+    body.console-mode .topbar {
+      padding: 0 2px 6px;
+      border-bottom: 1px solid var(--cc-border-soft);
+    }
+    body.console-mode .status-label {
+      font-family: var(--cc-mono);
+      font-size: 11px;
+      letter-spacing: 0.02em;
+      font-weight: 600;
+      color: var(--cc-fg);
+    }
+    body.console-mode .ver-chip {
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-muted);
+    }
+    body.console-mode .icon-btn {
+      color: var(--cc-muted);
+    }
+    body.console-mode .icon-btn:hover:not(:disabled) {
+      background: var(--cc-elev);
+      color: var(--cc-fg);
+    }
+    body.console-mode .cc-mode-switch {
+      border-color: var(--cc-border);
+      background: var(--cc-well);
+    }
+    body.console-mode .cc-mode-btn {
+      color: var(--cc-muted);
+    }
+    body.console-mode .cc-mode-btn:hover {
+      color: var(--cc-fg);
+    }
+    body.console-mode .cc-mode-btn.active {
+      background: var(--cc-elev);
+      color: var(--cc-fg);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
     }
 
-    /* 控制台模式下隐藏低频区域，原版模式 100% 还原 */
+    /* 控制台且已登录时，原生大块交由云服务器控制台视图接管 */
     body.console-mode.cc-authed #heroCard,
+    body.console-mode.cc-authed #runtimesSection,
+    body.console-mode.cc-authed #queueSection,
     body.console-mode.cc-authed #updateCard,
     body.console-mode.cc-authed #keepAliveGuideCard {
       display: none !important;
@@ -4075,67 +4174,76 @@
     body.console-mode.cc-authed.cc-adding-account #accountsCardList {
       display: none !important;
     }
-    /* 无运行中实例时收起空态盒子，直接把开卡区顶到首屏 */
-    body.console-mode.cc-authed:not(.cc-has-runtimes) #runtimesSection {
-      display: none !important;
-    }
-    /* 有运行中实例且排队空闲时，排队区折叠成紧凑一行 */
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running):not(.cc-queue-expanded) #queueSection .queue-body {
-      display: none !important;
-    }
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueSection .section-head {
-      cursor: pointer;
-      padding: 8px 11px;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--ag-border);
-      background: var(--ag-surface);
-      transition: background 140ms ease, border-color 140ms ease;
-    }
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueSection .section-head:hover {
-      background: var(--ag-surface-hover);
-    }
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running).cc-queue-expanded #queueSection .section-head {
-      margin-bottom: 2px;
-    }
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) #queueBadgePill {
-      margin-left: auto;
-    }
-    .cc-queue-toggle-hint {
-      display: none;
-      font-size: 10.5px;
-      color: var(--ag-muted);
-      margin-left: 6px;
-      flex: none;
-    }
-    body.console-mode.cc-authed.cc-has-runtimes:not(.cc-queue-running) .cc-queue-toggle-hint {
-      display: inline;
+    body.console-mode.cc-authed.cc-adding-account #addAccountDrawer {
+      background: var(--cc-panel);
+      border-color: var(--cc-border);
     }
 
-    /* 顶部单行账号切换栏 */
-    .cc-account-wrap {
-      position: relative;
-    }
-    .cc-account-bar {
+    /* 通用云服务器区块眉标 */
+    .cc-sec-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      padding: 6px 8px;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--ag-border);
-      background: var(--ag-surface);
-      min-width: 0;
+      gap: 8px;
+      padding: 0 2px;
+      margin-bottom: 6px;
     }
-    .cc-account-trigger {
-      appearance: none;
-      border: 0;
-      background: transparent;
-      color: var(--ag-fg);
+    .cc-eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 3px 6px;
-      border-radius: var(--radius-sm);
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--cc-muted);
+    }
+    .cc-count-badge {
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--cc-elev);
+      border: 1px solid var(--cc-border);
+      color: var(--cc-fg-2);
+    }
+    .cc-head-right {
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-head-right.live {
+      color: var(--cc-emerald-text);
+    }
+
+    /* ==================== 1. 云账号与配额单行栏 ==================== */
+    .cc-acct-wrap {
+      position: relative;
+    }
+    .cc-acct-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 40px;
+      padding: 4px 6px 4px 5px;
+      border-radius: 8px;
+      background: var(--cc-panel);
+      border: 1px solid var(--cc-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    }
+    .cc-acct-trigger {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--cc-fg);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 7px 4px 5px;
+      border-radius: 6px;
       cursor: pointer;
       min-width: 0;
       flex: 1 1 auto;
@@ -4143,128 +4251,189 @@
       font: inherit;
       transition: background 140ms ease;
     }
-    .cc-account-trigger:hover {
-      background: var(--ag-surface-hover);
-    }
-    .cc-acc-label {
+    .cc-acct-trigger:hover { background: var(--cc-elev); }
+    .cc-avatar-sq {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--cc-elev);
+      border: 1px solid var(--cc-border);
+      color: var(--cc-fg);
+      font-family: var(--cc-mono);
+      font-size: 11px;
       font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+    .cc-acct-name {
       font-size: 12.5px;
+      font-weight: 600;
+      color: var(--cc-fg);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cc-acc-cu {
-      font-size: 11.5px;
-      color: var(--ag-green-text);
+    .cc-tier-tag {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
       font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      letter-spacing: 0.04em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--cc-border);
+      color: var(--cc-muted);
+      background: var(--cc-well);
+      flex: none;
     }
-    .cc-acc-cu.zero {
-      color: var(--ag-muted);
-      font-weight: 500;
+    .cc-tier-tag.pro {
+      color: var(--cc-amber-text);
+      border-color: rgba(245, 158, 11, 0.3);
+      background: var(--cc-amber-bg);
+    }
+    .cc-tier-tag.proplus {
+      color: var(--cc-emerald-text);
+      border-color: var(--cc-emerald-border);
+      background: var(--cc-emerald-bg);
     }
     .cc-chev {
       width: 13px;
       height: 13px;
-      color: var(--ag-muted);
+      color: var(--cc-muted);
       flex: none;
       transition: transform 150ms ease;
     }
-    .cc-account-wrap.open .cc-chev {
-      transform: rotate(180deg);
-    }
+    .cc-acct-wrap.open .cc-chev { transform: rotate(180deg); }
 
-    .cc-bar-right {
+    .cc-acct-right {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 8px;
       flex: none;
+      padding-right: 2px;
     }
-    .cc-summary-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 10.5px;
-      color: var(--ag-muted);
-      padding: 2px 7px;
-      border-radius: 999px;
-      border: 1px solid var(--ag-border);
-      background: var(--ag-bg);
+    .cc-quota-readout {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      line-height: 1.15;
+    }
+    .cc-quota-val {
+      font-family: var(--cc-mono);
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--cc-fg);
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .cc-summary-pill.burning {
-      color: var(--ag-green-text);
-      border-color: rgba(52, 211, 153, 0.28);
-      background: var(--ag-green-soft);
+    .cc-quota-val .unit {
+      font-size: 10px;
+      font-weight: 500;
+      color: var(--cc-muted);
+      margin-left: 2px;
     }
-    .cc-add-mini {
+    .cc-quota-val.warn { color: var(--cc-amber-text); }
+    .cc-quota-sub {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .cc-vdiv {
+      width: 1px;
+      height: 18px;
+      background: var(--cc-border);
+      flex: none;
+    }
+    .cc-icon-sq {
       appearance: none;
       width: 24px;
       height: 24px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--ag-border);
-      background: transparent;
-      color: var(--ag-muted);
+      border-radius: 5px;
+      border: 1px solid var(--cc-border);
+      background: var(--cc-well);
+      color: var(--cc-fg-2);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
       font-size: 14px;
       line-height: 1;
-      transition: background 140ms ease, color 140ms ease;
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
     }
-    .cc-add-mini:hover {
-      background: var(--ag-surface-hover);
-      color: var(--ag-fg);
+    .cc-icon-sq:hover {
+      background: var(--cc-elev);
+      border-color: var(--cc-border-strong);
+      color: var(--cc-fg);
     }
 
-    /* 下拉切号菜单 */
-    .cc-account-menu {
+    /* 账号下拉面板 */
+    .cc-acct-menu {
       position: absolute;
       top: calc(100% + 5px);
       left: 0;
       right: 0;
-      z-index: 60;
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--ag-border);
-      background: var(--ag-bg);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
-      padding: 6px;
+      z-index: 80;
+      border-radius: 8px;
+      border: 1px solid var(--cc-border);
+      background: var(--cc-panel);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+    }
+    .cc-menu-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      background: var(--cc-well);
+      border-bottom: 1px solid var(--cc-border-soft);
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-muted);
+      letter-spacing: 0.05em;
+    }
+    .cc-menu-list {
+      padding: 4px;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
-    .cc-menu-item {
+    .cc-menu-row {
+      appearance: none;
+      width: 100%;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cc-fg);
+      border-radius: 6px;
+      padding: 7px 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      width: 100%;
-      padding: 7px 8px;
-      border-radius: var(--radius-md);
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--ag-fg);
       cursor: pointer;
       text-align: left;
       font: inherit;
-      transition: background 130ms ease, border-color 130ms ease;
+      transition: background 120ms ease, border-color 120ms ease;
     }
-    .cc-menu-item:hover {
-      background: var(--ag-surface-hover);
+    .cc-menu-row:hover { background: var(--cc-elev); }
+    .cc-menu-row.active {
+      background: var(--cc-well);
+      border-color: var(--cc-border);
     }
-    .cc-menu-item.active {
-      background: var(--ag-surface-strong);
-      border-color: var(--ag-border);
+    .cc-menu-ident {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
-    .cc-menu-left {
+    .cc-menu-txt {
       display: flex;
       flex-direction: column;
       gap: 1px;
       min-width: 0;
-      flex: 1 1 auto;
     }
     .cc-menu-top {
       display: flex;
@@ -4280,89 +4449,678 @@
       white-space: nowrap;
     }
     .cc-menu-email {
-      font-size: 10.5px;
-      color: var(--ag-muted);
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-muted);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .cc-menu-right {
+    .cc-menu-metrics {
       display: flex;
-      align-items: center;
-      gap: 6px;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 1px;
       flex: none;
+      font-family: var(--cc-mono);
       font-variant-numeric: tabular-nums;
     }
-    .cc-menu-rt {
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 999px;
-      color: var(--ag-green-text);
-      background: var(--ag-green-soft);
+    .cc-menu-cu {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--cc-fg);
     }
-    .cc-menu-foot {
+    .cc-menu-cu.zero { color: var(--cc-muted); font-weight: 500; }
+    .cc-menu-rt {
+      font-size: 9.5px;
+      color: var(--cc-emerald-text);
+    }
+    .cc-menu-ftr {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      margin-top: 3px;
-      padding-top: 6px;
-      border-top: 1px solid var(--ag-border);
+      padding: 6px 8px;
+      background: var(--cc-well);
+      border-top: 1px solid var(--cc-border-soft);
     }
-
-    /* 高频设置状态条 */
-    .cc-control-strip {
-      display: none;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .cc-pill {
+    .cc-ftr-btn {
       appearance: none;
+      border: 1px solid var(--cc-border);
+      background: var(--cc-panel);
+      color: var(--cc-fg-2);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      padding: 5px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+    .cc-ftr-btn:hover { background: var(--cc-elev); color: var(--cc-fg); }
+
+    /* ==================== 2. 云主机实例控制台卡片 ==================== */
+    .cc-server-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cc-server-card {
+      border-radius: 8px;
+      background: var(--cc-panel);
+      border: 1px solid var(--cc-border);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+    }
+    .cc-server-hdr {
+      padding: 10px 12px 9px;
+      background: var(--cc-well);
+      border-bottom: 1px solid var(--cc-border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cc-server-hdr-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .cc-server-title-grp {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 4px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--ag-border);
-      background: var(--ag-surface);
-      color: var(--ag-muted);
-      font: 500 11px/1.2 inherit;
-      cursor: pointer;
-      transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
-      white-space: nowrap;
+      gap: 7px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
-    .cc-pill:hover {
-      background: var(--ag-surface-hover);
-      color: var(--ag-fg);
+    .cc-run-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: var(--cc-emerald-text);
+      background: var(--cc-emerald-bg);
+      border: 1px solid var(--cc-emerald-border);
+      flex: none;
     }
-    .cc-pill.on {
-      color: var(--ag-green-text);
-      border-color: rgba(52, 211, 153, 0.28);
-      background: var(--ag-green-soft);
-    }
-    .cc-pill-dot {
+    .cc-run-led {
       width: 5px;
       height: 5px;
       border-radius: 50%;
-      background: currentColor;
+      background: var(--cc-emerald);
+      box-shadow: 0 0 6px var(--cc-emerald);
+    }
+    .cc-server-hw {
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+      color: var(--cc-fg);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-server-rate {
+      font-family: var(--cc-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--cc-fg);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
       flex: none;
     }
-    .cc-pill.static {
-      cursor: default;
+    .cc-server-rate .unit {
+      font-size: 10px;
+      font-weight: 400;
+      color: var(--cc-muted);
     }
+    .cc-server-sub {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 6px;
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-muted);
+    }
+    .cc-id-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      font: inherit;
+      color: var(--cc-fg-2);
+      cursor: pointer;
+      text-decoration: underline dotted rgba(255, 255, 255, 0.22);
+      text-underline-offset: 2px;
+    }
+    .cc-id-btn:hover { color: var(--cc-fg); }
+    .cc-sep { opacity: 0.4; }
 
-    /* 续航估算与释放二次确认 */
-    .cc-eta-val {
-      color: var(--ag-green-text);
-      font-weight: 500;
+    /* 内凹资源仪表槽 */
+    .cc-gauges {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px 12px;
+    }
+    .cc-gauges.single { grid-template-columns: 1fr; }
+    .cc-gauge {
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--cc-well);
+      border: 1px solid var(--cc-border-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+    .cc-gauge-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cc-gauge-lbl {
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--cc-muted);
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-gauge-pct {
+      font-family: var(--cc-mono);
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--cc-fg);
       font-variant-numeric: tabular-nums;
     }
-    .btn.cc-confirm-armed {
-      background: var(--ag-red) !important;
-      border-color: var(--ag-red) !important;
-      color: #fff !important;
+    .cc-gauge-val {
+      font-family: var(--cc-mono);
+      font-size: 12.5px;
       font-weight: 600;
+      color: var(--cc-fg);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-gauge-val .denom {
+      font-size: 10.5px;
+      font-weight: 400;
+      color: var(--cc-muted);
+    }
+    .cc-bar {
+      height: 5px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.07);
+      overflow: hidden;
+    }
+    @media (prefers-color-scheme: light) {
+      .cc-bar { background: rgba(15, 23, 42, 0.08); }
+    }
+    .cc-bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: #e4e4e7;
+      transition: width 220ms ease;
+    }
+    @media (prefers-color-scheme: light) {
+      .cc-bar-fill { background: #334155; }
+    }
+    .cc-bar-fill.ok { background: var(--cc-emerald); }
+    .cc-bar-fill.warn { background: var(--cc-amber); }
+    .cc-bar-fill.danger { background: var(--cc-red); }
+
+    /* 4 列结构化账单与生命周期栅格 */
+    .cc-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-top: 1px solid var(--cc-border-soft);
+      border-bottom: 1px solid var(--cc-border-soft);
+      background: color-mix(in srgb, var(--cc-well) 50%, var(--cc-panel));
+    }
+    .cc-kv-cell {
+      padding: 7px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .cc-kv-cell + .cc-kv-cell {
+      border-left: 1px solid var(--cc-border-soft);
+    }
+    .cc-kv-k {
+      font-size: 10px;
+      color: var(--cc-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-kv-v {
+      font-family: var(--cc-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--cc-fg);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-kv-v.emerald { color: var(--cc-emerald-text); }
+    .cc-kv-v.amber { color: var(--cc-amber-text); }
+    .cc-kv-v.muted { color: var(--cc-muted); font-weight: 500; }
+
+    /* 底部运维操作条 */
+    .cc-server-ops {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+    }
+    .cc-kernel-info {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-muted);
+      white-space: nowrap;
+    }
+    .cc-kernel-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--cc-muted);
+    }
+    .cc-kernel-dot.active { background: var(--cc-emerald); }
+    .cc-ops-btns {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .cc-op-btn {
+      appearance: none;
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 5px;
+      border: 1px solid var(--cc-border);
+      background: var(--cc-well);
+      color: var(--cc-fg-2);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+      white-space: nowrap;
+    }
+    .cc-op-btn:hover:not(:disabled) {
+      background: var(--cc-elev);
+      border-color: var(--cc-border-strong);
+      color: var(--cc-fg);
+    }
+    .cc-op-btn:disabled { opacity: 0.45; cursor: default; }
+    .cc-op-btn.danger {
+      color: var(--cc-red-text);
+      border-color: rgba(239, 68, 68, 0.25);
+      background: transparent;
+    }
+    .cc-op-btn.danger:hover:not(:disabled) {
+      background: var(--cc-red-bg);
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+    .cc-op-btn.armed {
+      background: var(--cc-red) !important;
+      border-color: var(--cc-red) !important;
+      color: #ffffff !important;
+      font-weight: 600;
+    }
+
+    /* ==================== 3. 部署 / 抢占新实例（硬件规格卡片网格） ==================== */
+    .cc-deploy-card {
+      border-radius: 8px;
+      background: var(--cc-panel);
+      border: 1px solid var(--cc-border);
+      overflow: hidden;
+    }
+    .cc-deploy-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: var(--cc-well);
+      border-bottom: 1px solid var(--cc-border-soft);
+      cursor: pointer;
+      user-select: none;
+      transition: background 120ms ease;
+    }
+    .cc-deploy-hdr:hover { background: var(--cc-elev); }
+    .cc-deploy-card.collapsed .cc-deploy-hdr { border-bottom: 0; }
+    .cc-deploy-card.collapsed .cc-deploy-body { display: none; }
+    .cc-deploy-hdr-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+    .cc-deploy-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cc-fg);
+    }
+    .cc-deploy-target {
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-muted);
+    }
+    .cc-deploy-hdr-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-muted);
+      flex: none;
+    }
+    .cc-deploy-hdr-right.queuing { color: var(--cc-amber-text); }
+
+    .cc-deploy-body {
+      padding: 10px 12px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    /* 硬件分类筛选标签 */
+    .cc-cat-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      border-bottom: 1px solid var(--cc-border-soft);
+      padding-bottom: 6px;
+    }
+    .cc-cat-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--cc-muted);
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      font-weight: 550;
+      padding: 3px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+    .cc-cat-tab:hover { color: var(--cc-fg); }
+    .cc-cat-tab.active {
+      background: var(--cc-elev);
+      border-color: var(--cc-border);
+      color: var(--cc-fg);
+    }
+
+    /* 2 列硬件规格卡片网格 */
+    .cc-spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .cc-spec-card {
+      position: relative;
+      appearance: none;
+      text-align: left;
+      padding: 8px 9px;
+      border-radius: 6px;
+      background: var(--cc-well);
+      border: 1px solid var(--cc-border-soft);
+      color: var(--cc-fg);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      font: inherit;
+      transition: background 130ms ease, border-color 130ms ease;
+    }
+    .cc-spec-card:hover:not(:disabled) {
+      background: var(--cc-elev);
+      border-color: var(--cc-border);
+    }
+    .cc-spec-card.selected {
+      background: var(--cc-elev);
+      border-color: var(--cc-border-strong);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+    .cc-spec-card.selected::after {
+      content: '';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cc-emerald);
+      box-shadow: 0 0 6px var(--cc-emerald);
+    }
+    .cc-spec-card:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .cc-spec-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding-right: 12px;
+      min-width: 0;
+    }
+    .cc-spec-name {
+      font-size: 12px;
+      font-weight: 650;
+      color: var(--cc-fg);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-spec-shape {
+      font-family: var(--cc-mono);
+      font-size: 9px;
+      padding: 1px 4px;
+      border-radius: 3px;
+      border: 1px solid var(--cc-border);
+      color: var(--cc-muted);
+      flex: none;
+    }
+    .cc-spec-shape.highmem {
+      color: var(--cc-fg-2);
+      background: var(--cc-panel);
+    }
+    .cc-spec-vram {
+      font-family: var(--cc-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--cc-fg-2);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .cc-spec-meta {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 启动控制栏 */
+    .cc-launch-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-top: 2px;
+    }
+    .cc-interval-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 6px;
+      background: var(--cc-well);
+      border: 1px solid var(--cc-border);
+      font-family: var(--cc-mono);
+      font-size: 11px;
+      color: var(--cc-muted);
+      flex: none;
+    }
+    .cc-interval-field input {
+      width: 36px;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--cc-fg);
+      font-family: var(--cc-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .cc-launch-cta {
+      appearance: none;
+      flex: 1 1 auto;
+      height: 32px;
+      padding: 0 14px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: var(--cc-cta-bg);
+      color: var(--cc-cta-fg);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      cursor: pointer;
+      transition: background 130ms ease, opacity 130ms ease;
+    }
+    .cc-launch-cta:hover:not(:disabled) { background: var(--cc-cta-hover); }
+    .cc-launch-cta:disabled { opacity: 0.45; cursor: default; }
+    .cc-launch-cta.stop {
+      background: var(--cc-red-bg);
+      border-color: rgba(239, 68, 68, 0.36);
+      color: var(--cc-red-text);
+    }
+    .cc-launch-cta.stop:hover {
+      background: var(--cc-red);
+      color: #ffffff;
+    }
+
+    /* 黑色终端排队日志窗 */
+    .cc-term-box {
+      border-radius: 6px;
+      background: #07080a;
+      border: 1px solid var(--cc-border);
+      overflow: hidden;
+    }
+    @media (prefers-color-scheme: light) {
+      .cc-term-box { background: #0f172a; border-color: #1e293b; }
+    }
+    .cc-term-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 9px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .cc-term-hdr .status {
+      color: #fbbf24;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-term-logs {
+      padding: 7px 9px;
+      max-height: 112px;
+      overflow-y: auto;
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    /* ==================== 4. 底部 1 行终端风系统状态栏 ==================== */
+    .cc-statusbar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 2px 0;
+      margin-top: 2px;
+      border-top: 1px solid var(--cc-border-soft);
+      font-family: var(--cc-mono);
+      font-size: 10.5px;
+      color: var(--cc-muted);
+      flex-wrap: wrap;
+    }
+    .cc-sb-grp {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .cc-sb-item {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: var(--cc-muted);
+      font: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+      white-space: nowrap;
+    }
+    .cc-sb-item:hover {
+      background: var(--cc-elev);
+      color: var(--cc-fg);
+    }
+    .cc-sb-item.static { cursor: default; }
+    .cc-sb-item.static:hover { background: transparent; color: var(--cc-muted); }
+    .cc-sb-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--cc-muted);
+      flex: none;
+    }
+    .cc-sb-item.on { color: var(--cc-fg-2); }
+    .cc-sb-item.on .cc-sb-dot { background: var(--cc-emerald); }
+
+    /* 窄屏适配 */
+    @media (max-width: 390px) {
+      .cc-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cc-kv-cell:nth-child(3) { border-left: 0; border-top: 1px solid var(--cc-border-soft); }
+      .cc-kv-cell:nth-child(4) { border-top: 1px solid var(--cc-border-soft); }
+      .cc-spec-grid { grid-template-columns: 1fr; }
     }
   </style>
 
@@ -4375,9 +5133,101 @@
         if (saved === 'classic' || saved === 'console') viewMode = saved;
       } catch {}
 
+      // 硬件规格参考档案（纯硬件参数说明，不含任何静态 CU 价格表）
+      const HW_PROFILES = {
+        H100: {
+          title: 'NVIDIA H100',
+          vram: '80 GB HBM3',
+          highmem: 'Hopper · ~167 GB RAM',
+          standard: 'Hopper · ~167 GB RAM',
+          cat: 'GPU',
+        },
+        A100: {
+          title: 'NVIDIA A100',
+          vram: '40 GB HBM2e',
+          vramHigh: '40 / 80 GB HBM2e',
+          highmem: 'Ampere · ~83 GB RAM',
+          standard: 'Ampere · ~40 GB RAM',
+          cat: 'GPU',
+        },
+        L4: {
+          title: 'NVIDIA L4',
+          vram: '24 GB GDDR6',
+          highmem: 'Ada · ~53 GB RAM',
+          standard: 'Ada · ~53 GB RAM',
+          cat: 'GPU',
+        },
+        G4: {
+          title: 'NVIDIA G4',
+          vram: '24 GB VRAM',
+          highmem: '高性价比推理 · 高内存',
+          standard: '高性价比推理加速',
+          cat: 'GPU',
+        },
+        T4: {
+          title: 'NVIDIA T4',
+          vram: '16 GB GDDR6',
+          highmem: 'Turing · ~51 GB RAM',
+          standard: 'Turing · ~13 GB RAM',
+          cat: 'GPU',
+        },
+        V6E1: {
+          title: 'TPU v6e-1',
+          vram: '32 GB HBM',
+          highmem: 'Trillium · ~173 GB RAM',
+          standard: 'Trillium · ~173 GB RAM',
+          cat: 'TPU',
+        },
+        V5E1: {
+          title: 'TPU v5e-1',
+          vram: '16 GB HBM',
+          highmem: 'Cloud TPU · ~47 GB RAM',
+          standard: 'Cloud TPU · ~47 GB RAM',
+          cat: 'TPU',
+        },
+        CPU: {
+          title: 'CPU 计算节点',
+          vram: '无独立 GPU',
+          highmem: '8 vCPU · ~51 GB RAM',
+          standard: '2 vCPU · ~13 GB RAM',
+          cat: 'CPU',
+        },
+      };
+
+      function getHwProfile(rawAccel, rawShape, rawVariant) {
+        const accel = String(rawAccel || 'NONE').replace(/^ACCELERATOR_TYPE_/, '').toUpperCase();
+        const key = accel === 'NONE' || !accel ? 'CPU' : accel;
+        const isHighMem = /HIGHMEM|高内存/i.test(String(rawShape || ''));
+        const known = HW_PROFILES[key];
+        if (known) {
+          return {
+            key,
+            title: known.title,
+            vram: isHighMem && known.vramHigh ? known.vramHigh : known.vram,
+            meta: isHighMem ? known.highmem : known.standard,
+            shapeLabel: isHighMem ? '高内存' : '标准',
+            isHighMem,
+            cat: known.cat,
+          };
+        }
+        const cat = /TPU/i.test(String(rawVariant || '')) ? 'TPU' : (key === 'CPU' ? 'CPU' : 'GPU');
+        return {
+          key,
+          title: cat === 'GPU' ? `GPU ${key}` : key,
+          vram: cat === 'TPU' ? 'Cloud TPU HBM' : (cat === 'GPU' ? '云端 GPU' : '无独立 GPU'),
+          meta: isHighMem ? '高内存规格' : '标准内存规格',
+          shapeLabel: isHighMem ? '高内存' : '标准',
+          isHighMem,
+          cat,
+        };
+      }
+
       let menuOpen = false;
+      let deployExpandedManual = false;
+      let activeSpecCat = 'ALL';
       let syncScheduled = false;
       let parsedAccounts = [];
+      let armedDeleteMap = new Map(); // key -> { timer }
 
       const mainView = document.getElementById('mainView');
       const topbarActions = document.querySelector('.topbar-actions');
@@ -4388,11 +5238,14 @@
       const accountsCardList = document.getElementById('accountsCardList');
       const addAccountDrawer = document.getElementById('addAccountDrawer');
       const openAddAccountBtn = document.getElementById('openAddAccountBtn');
-      const runtimesSection = document.getElementById('runtimesSection');
       const runtimesList = document.getElementById('runtimesList');
-      const queueSection = document.getElementById('queueSection');
-      const queueStatusBox = document.getElementById('queueStatusBox');
+      const specSelect = document.getElementById('specSelect');
+      const intervalInput = document.getElementById('intervalInput');
       const queueActionBtn = document.getElementById('queueActionBtn');
+      const queueStatusBox = document.getElementById('queueStatusBox');
+      const queueStatusText = document.getElementById('queueStatusText');
+      const queueAttemptsText = document.getElementById('queueAttemptsText');
+      const queueLogsBox = document.getElementById('queueLogsBox');
       const keepAliveSwitch = document.getElementById('keepAliveSwitch');
       const proxyModeTag = document.getElementById('proxyModeTag');
       const proxySettingsCard = document.getElementById('proxySettingsCard');
@@ -4402,116 +5255,145 @@
 
       if (!mainView || !topbarActions || !accountsSection) return;
 
-      // 1. 顶栏 控制台 ⇄ 原版 切换器
+      // 0. 顶栏 [ 控制台 | 原版 ] 切换器
       const modeSwitch = document.createElement('div');
       modeSwitch.className = 'cc-mode-switch';
       modeSwitch.id = 'ccModeSwitch';
       modeSwitch.setAttribute('role', 'tablist');
       modeSwitch.innerHTML =
-        '<button type="button" class="cc-mode-btn" data-cc-mode="console" title="精简控制台总览视图">控制台</button>' +
+        '<button type="button" class="cc-mode-btn" data-cc-mode="console" title="云服务器控制台视图">控制台</button>' +
         '<button type="button" class="cc-mode-btn" data-cc-mode="classic" title="切回官方原版完整界面">原版</button>';
       topbarActions.insertBefore(modeSwitch, refreshBtn || topbarActions.firstChild);
 
-      // 2. 单行账号切换条 + 下拉菜单
-      const accountWrap = document.createElement('div');
-      accountWrap.className = 'cc-account-wrap cc-only';
-      accountWrap.id = 'ccAccountWrap';
-      accountWrap.innerHTML =
-        '<div class="cc-account-bar">' +
-          '<button type="button" class="cc-account-trigger" id="ccAccountTrigger" aria-expanded="false">' +
-            '<span class="status-dot online" id="ccAccDot"></span>' +
-            '<span class="cc-acc-label" id="ccAccLabel">Colab 账号</span>' +
-            '<span class="tier-badge" id="ccAccTier" hidden></span>' +
-            '<span class="cc-acc-cu" id="ccAccCu">-- CU</span>' +
+      // 1. 单行云账号与配额栏
+      const acctWrap = document.createElement('div');
+      acctWrap.className = 'cc-acct-wrap cc-block';
+      acctWrap.id = 'ccAcctWrap';
+      acctWrap.innerHTML =
+        '<div class="cc-acct-bar">' +
+          '<button type="button" class="cc-acct-trigger" id="ccAcctTrigger" aria-expanded="false">' +
+            '<span class="cc-avatar-sq" id="ccAvatarSq">G</span>' +
+            '<span class="cc-acct-name" id="ccAcctName">Colab 账号</span>' +
+            '<span class="cc-tier-tag" id="ccAcctTier" hidden></span>' +
             '<svg class="cc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>' +
           '</button>' +
-          '<div class="cc-bar-right">' +
-            '<span class="cc-summary-pill" id="ccGlobalSummary" hidden></span>' +
-            '<button type="button" class="cc-add-mini" id="ccQuickAddBtn" title="添加 Google 账号">+</button>' +
+          '<div class="cc-acct-right">' +
+            '<div class="cc-quota-readout" id="ccQuotaReadout">' +
+              '<span class="cc-quota-val" id="ccQuotaVal">--<span class="unit">CU</span></span>' +
+              '<span class="cc-quota-sub" id="ccQuotaSub" hidden></span>' +
+            '</div>' +
+            '<span class="cc-vdiv"></span>' +
+            '<button type="button" class="cc-icon-sq" id="ccAddAcctBtn" title="添加 Google 账号">+</button>' +
           '</div>' +
         '</div>' +
-        '<div class="cc-account-menu" id="ccAccountMenu" hidden></div>';
-      mainView.insertBefore(accountWrap, accountsSection);
+        '<div class="cc-acct-menu" id="ccAcctMenu" hidden></div>';
+      mainView.insertBefore(acctWrap, accountsSection);
 
-      // 3. 高频设置状态条（保活 / 代理 / MCP 联动）
-      const controlStrip = document.createElement('div');
-      controlStrip.className = 'cc-control-strip cc-only-flex';
-      controlStrip.id = 'ccControlStrip';
-      controlStrip.innerHTML =
-        '<button type="button" class="cc-pill" id="ccKeepAlivePill" title="一键开关 4 分钟后台保活"><span class="cc-pill-dot"></span><span id="ccKeepAlivePillText">保活</span></button>' +
-        '<button type="button" class="cc-pill" id="ccProxyPill" title="点击打开独立代理（免 TUN）设置"><span class="cc-pill-dot"></span><span id="ccProxyPillText">代理: 直连</span></button>' +
-        '<span class="cc-pill static" id="ccMcpPill" title="插件内置 sniper MCP 与 google-colab MCP 当前均自动联动该账号"><span class="cc-pill-dot"></span><span id="ccMcpPillText">MCP 已就绪</span></span>';
-      mainView.insertBefore(controlStrip, accountsSection);
+      // 2. 云主机实例控制台舞台
+      const instancesStage = document.createElement('section');
+      instancesStage.className = 'cc-block';
+      instancesStage.id = 'ccInstancesStage';
+      instancesStage.innerHTML =
+        '<div class="cc-sec-head">' +
+          '<span class="cc-eyebrow">Active Instances <span class="cc-count-badge" id="ccInstCount">0</span></span>' +
+          '<span class="cc-head-right" id="ccInstRateSummary"></span>' +
+        '</div>' +
+        '<div class="cc-server-list" id="ccServerList"></div>';
+      mainView.appendChild(instancesStage);
 
-      // 排队区折叠提示文字
-      const queueHead = queueSection?.querySelector('.section-head');
-      let queueHintEl = null;
-      if (queueHead) {
-        queueHintEl = document.createElement('span');
-        queueHintEl.className = 'cc-queue-toggle-hint';
-        queueHintEl.textContent = '展开 ▾';
-        queueHead.appendChild(queueHintEl);
-        queueHead.addEventListener('click', () => {
-          if (!document.body.classList.contains('console-mode')) return;
-          if (!document.body.classList.contains('cc-has-runtimes')) return;
-          if (document.body.classList.contains('cc-queue-running')) return;
-          const expanded = document.body.classList.toggle('cc-queue-expanded');
-          queueHintEl.textContent = expanded ? '收起 ▴' : '展开 ▾';
-        });
-      }
+      // 3. 部署 / 抢占新实例（硬件规格卡片网格）
+      const deployStage = document.createElement('section');
+      deployStage.className = 'cc-block';
+      deployStage.id = 'ccDeployStage';
+      deployStage.innerHTML =
+        '<div class="cc-deploy-card" id="ccDeployCard">' +
+          '<div class="cc-deploy-hdr" id="ccDeployHdr">' +
+            '<div class="cc-deploy-hdr-left">' +
+              '<span class="cc-deploy-title" id="ccDeployTitle">+ 部署 / 抢占新实例</span>' +
+              '<span class="cc-deploy-target" id="ccDeployTarget"></span>' +
+            '</div>' +
+            '<div class="cc-deploy-hdr-right" id="ccDeployHdrRight">' +
+              '<span id="ccDeployStatusBadge">空闲</span>' +
+              '<span id="ccDeployToggleTxt">展开 ▾</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cc-deploy-body" id="ccDeployBody">' +
+            '<div class="cc-cat-tabs" id="ccCatTabs"></div>' +
+            '<div class="cc-spec-grid" id="ccSpecGrid"></div>' +
+            '<div class="cc-launch-row">' +
+              '<label class="cc-interval-field" title="排队轮询间隔（15~300 秒）">' +
+                '<span>轮询</span>' +
+                '<input type="number" id="ccIntervalInput" min="15" max="300" value="30" />' +
+                '<span>s</span>' +
+              '</label>' +
+              '<button type="button" class="cc-launch-cta" id="ccLaunchCta">启动抢算力</button>' +
+            '</div>' +
+            '<div class="cc-term-box" id="ccTermBox" hidden>' +
+              '<div class="cc-term-hdr">' +
+                '<span class="status" id="ccTermStatus">排队中...</span>' +
+                '<span id="ccTermAttempts">#0</span>' +
+              '</div>' +
+              '<div class="cc-term-logs" id="ccTermLogs"></div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      mainView.appendChild(deployStage);
 
-      const ccAccountTrigger = document.getElementById('ccAccountTrigger');
-      const ccAccountMenu = document.getElementById('ccAccountMenu');
-      const ccAccDot = document.getElementById('ccAccDot');
-      const ccAccLabel = document.getElementById('ccAccLabel');
-      const ccAccTier = document.getElementById('ccAccTier');
-      const ccAccCu = document.getElementById('ccAccCu');
-      const ccGlobalSummary = document.getElementById('ccGlobalSummary');
-      const ccQuickAddBtn = document.getElementById('ccQuickAddBtn');
-      const ccKeepAlivePill = document.getElementById('ccKeepAlivePill');
-      const ccKeepAlivePillText = document.getElementById('ccKeepAlivePillText');
-      const ccProxyPill = document.getElementById('ccProxyPill');
-      const ccProxyPillText = document.getElementById('ccProxyPillText');
-      const ccMcpPillText = document.getElementById('ccMcpPillText');
+      // 4. 底部 1 行终端风系统状态栏
+      const statusBar = document.createElement('footer');
+      statusBar.className = 'cc-statusbar cc-block-flex';
+      statusBar.id = 'ccStatusBar';
+      statusBar.innerHTML =
+        '<div class="cc-sb-grp">' +
+          '<button type="button" class="cc-sb-item" id="ccSbKeepAlive" title="点击切换 4 分钟后台防闲置保活">' +
+            '<span class="cc-sb-dot"></span><span id="ccSbKeepAliveTxt">保活 4m</span>' +
+          '</button>' +
+          '<span class="cc-sep">·</span>' +
+          '<button type="button" class="cc-sb-item" id="ccSbProxy" title="点击配置独立代理（免 TUN）">' +
+            '<span class="cc-sb-dot"></span><span id="ccSbProxyTxt">代理: 直连</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="cc-sb-grp">' +
+          '<span class="cc-sb-item static on" id="ccSbMcp" title="内置 sniper MCP 与官方 google-colab MCP 自动联动当前激活账号">' +
+            '<span class="cc-sb-dot"></span><span id="ccSbMcpTxt">MCP</span>' +
+          '</span>' +
+        '</div>';
+      mainView.appendChild(statusBar);
 
-      function applyViewMode(nextMode) {
-        viewMode = nextMode === 'classic' ? 'classic' : 'console';
-        document.body.classList.toggle('console-mode', viewMode === 'console');
-        modeSwitch.querySelectorAll('.cc-mode-btn').forEach((btn) => {
-          btn.classList.toggle('active', btn.getAttribute('data-cc-mode') === viewMode);
-        });
-        if (viewMode === 'classic') setMenuOpen(false);
-        try { localStorage.setItem(MODE_KEY, viewMode); } catch {}
-        scheduleSync();
-      }
+      // DOM 引用
+      const ccAcctTrigger = document.getElementById('ccAcctTrigger');
+      const ccAcctMenu = document.getElementById('ccAcctMenu');
+      const ccAvatarSq = document.getElementById('ccAvatarSq');
+      const ccAcctName = document.getElementById('ccAcctName');
+      const ccAcctTier = document.getElementById('ccAcctTier');
+      const ccQuotaVal = document.getElementById('ccQuotaVal');
+      const ccQuotaSub = document.getElementById('ccQuotaSub');
+      const ccAddAcctBtn = document.getElementById('ccAddAcctBtn');
+      const ccInstCount = document.getElementById('ccInstCount');
+      const ccInstRateSummary = document.getElementById('ccInstRateSummary');
+      const ccServerList = document.getElementById('ccServerList');
+      const ccDeployCard = document.getElementById('ccDeployCard');
+      const ccDeployHdr = document.getElementById('ccDeployHdr');
+      const ccDeployTitle = document.getElementById('ccDeployTitle');
+      const ccDeployTarget = document.getElementById('ccDeployTarget');
+      const ccDeployHdrRight = document.getElementById('ccDeployHdrRight');
+      const ccDeployStatusBadge = document.getElementById('ccDeployStatusBadge');
+      const ccDeployToggleTxt = document.getElementById('ccDeployToggleTxt');
+      const ccCatTabs = document.getElementById('ccCatTabs');
+      const ccSpecGrid = document.getElementById('ccSpecGrid');
+      const ccIntervalInput = document.getElementById('ccIntervalInput');
+      const ccLaunchCta = document.getElementById('ccLaunchCta');
+      const ccTermBox = document.getElementById('ccTermBox');
+      const ccTermStatus = document.getElementById('ccTermStatus');
+      const ccTermAttempts = document.getElementById('ccTermAttempts');
+      const ccTermLogs = document.getElementById('ccTermLogs');
+      const ccSbKeepAlive = document.getElementById('ccSbKeepAlive');
+      const ccSbKeepAliveTxt = document.getElementById('ccSbKeepAliveTxt');
+      const ccSbProxy = document.getElementById('ccSbProxy');
+      const ccSbProxyTxt = document.getElementById('ccSbProxyTxt');
+      const ccSbMcpTxt = document.getElementById('ccSbMcpTxt');
 
-      function setMenuOpen(open) {
-        menuOpen = Boolean(open);
-        accountWrap.classList.toggle('open', menuOpen);
-        ccAccountMenu.hidden = !menuOpen;
-        ccAccountTrigger.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
-      }
-
-      function parseNumberFromText(str) {
-        const m = String(str || '').replace(/,/g, '').match(/([\d.]+)/);
-        return m ? Number(m[1]) : null;
-      }
-
-      function formatCuShort(num) {
-        if (!Number.isFinite(num)) return '-- CU';
-        if (num === 0) return '0 CU';
-        return `${num >= 100 ? num.toFixed(1) : num.toFixed(2)} CU`;
-      }
-
-      function formatEtaHours(hours) {
-        if (!Number.isFinite(hours) || hours <= 0) return '';
-        if (hours >= 72) return `~${(hours / 24).toFixed(1)}天`;
-        if (hours >= 10) return `~${Math.round(hours)}h`;
-        if (hours >= 1) return `~${hours.toFixed(1)}h`;
-        return `~${Math.max(1, Math.round(hours * 60))}m`;
-      }
-
-      function escapeHtmlLocal(s) {
+      function esc(s) {
         return String(s ?? '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
@@ -4519,198 +5401,506 @@
           .replace(/"/g, '&quot;');
       }
 
-      function parseAccountsFromDom() {
-        const cards = Array.from(accountsCardList?.querySelectorAll('.acc-card') || []);
-        return cards.map((card) => {
+      function parseNum(str) {
+        const m = String(str || '').replace(/,/g, '').match(/([\d.]+)/);
+        return m ? Number(m[1]) : null;
+      }
+
+      function fmtCu(num) {
+        if (!Number.isFinite(num)) return '--';
+        if (num === 0) return '0';
+        return num >= 100 ? num.toFixed(1) : num.toFixed(2);
+      }
+
+      function fmtEta(hours) {
+        if (!Number.isFinite(hours) || hours <= 0) return '--';
+        if (hours >= 72) return `~${(hours / 24).toFixed(1)}天`;
+        if (hours >= 10) return `~${Math.round(hours)}h`;
+        if (hours >= 1) return `~${hours.toFixed(1)}h`;
+        return `~${Math.max(1, Math.round(hours * 60))}m`;
+      }
+
+      function flashToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.hidden = false;
+        setTimeout(() => {
+          if (toastEl.textContent === msg) {
+            toastEl.hidden = true;
+            toastEl.textContent = '';
+          }
+        }, 2000);
+      }
+
+      function setMenuOpen(open) {
+        menuOpen = Boolean(open);
+        acctWrap.classList.toggle('open', menuOpen);
+        ccAcctMenu.hidden = !menuOpen;
+        ccAcctTrigger.setAttribute('aria-expanded', menuOpen ? 'true' : 'false');
+      }
+
+      function detectHostTheme() {
+        try {
+          const rootBg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+          if (rootBg) {
+            const probe = document.createElement('span');
+            probe.style.color = rootBg;
+            probe.style.display = 'none';
+            document.body.appendChild(probe);
+            const rgb = getComputedStyle(probe).color;
+            probe.remove();
+            const m = rgb.match(/\d+/g);
+            if (m && m.length >= 3) {
+              const lum = (0.299 * Number(m[0]) + 0.587 * Number(m[1]) + 0.114 * Number(m[2])) / 255;
+              document.body.classList.toggle('cc-light', lum > 0.62);
+              return;
+            }
+          }
+        } catch {}
+        const isLight = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        document.body.classList.toggle('cc-light', isLight);
+      }
+
+      function applyViewMode(next) {
+        viewMode = next === 'classic' ? 'classic' : 'console';
+        detectHostTheme();
+        document.body.classList.toggle('console-mode', viewMode === 'console');
+        modeSwitch.querySelectorAll('.cc-mode-btn').forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-cc-mode') === viewMode);
+        });
+        if (viewMode === 'classic') setMenuOpen(false);
+        try { localStorage.setItem(MODE_KEY, viewMode); } catch {}
+        scheduleSync();
+      }
+      if (window.matchMedia) {
+        try {
+          window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', detectHostTheme);
+        } catch {}
+      }
+
+      function parseAccounts() {
+        return Array.from(accountsCardList?.querySelectorAll('.acc-card') || []).map((card) => {
           const id = card.getAttribute('data-card-account') || '';
           const name = card.querySelector('.acc-name')?.textContent?.trim() || id;
           const email = card.querySelector('.acc-email')?.textContent?.trim() || id;
+          const initial = (name || 'G').trim().charAt(0).toUpperCase();
           const tierEl = card.querySelector('.tier-badge');
-          const tier = tierEl?.textContent?.trim() || '';
+          const tier = tierEl?.textContent?.trim() || 'FREE';
           const tierTone = tierEl?.getAttribute('data-tone') || '';
           const isActive = card.classList.contains('active');
-          const metricVals = card.querySelectorAll('.acc-metric-val');
-          const cuText = metricVals[0]?.textContent?.trim() || '--';
-          const rtText = metricVals[1]?.textContent?.trim() || '0';
-          const cuVal = parseNumberFromText(cuText);
+          const vals = card.querySelectorAll('.acc-metric-val');
+          const cuText = vals[0]?.textContent?.trim() || '--';
+          const rtText = vals[1]?.textContent?.trim() || '0 台';
+          const cuVal = parseNum(cuText);
           const rtMatch = rtText.match(/(\d+)\s*台/);
           const rtCount = rtMatch ? Number(rtMatch[1]) : 0;
-          const hasError = Boolean(card.querySelector('.acc-card-foot')?.textContent?.includes('异常'));
-          return { id, name, email, tier, tierTone, isActive, cuText, cuVal, rtText, rtCount, hasError };
+          return { id, name, email, initial, tier, tierTone, isActive, cuText, cuVal, rtCount };
         });
       }
 
-      function renderAccountBarAndMenu() {
-        parsedAccounts = parseAccountsFromDom();
+      function parseRuntimes() {
+        return Array.from(runtimesList?.querySelectorAll('.rt-card') || []).map((card, idx) => {
+          const rowLeft = card.querySelector('.row-left');
+          const headerTitle = rowLeft?.getAttribute('title') || '';
+          const idMatch = headerTitle.match(/实例 ID:\s*([^\s|]+)/);
+          const shortId = idMatch ? idMatch[1] : `rt-${idx + 1}`;
+          const accel = card.querySelector('.rt-name')?.textContent?.trim() || 'CPU';
+          const ownerLabel = card.querySelector('.rt-acc-chip')?.textContent?.trim() || '';
+          const ownerTitle = card.querySelector('.rt-acc-chip')?.getAttribute('title') || '';
+          const ownerEmailMatch = ownerTitle.match(/所属账号:\s*(.+)$/);
+          const ownerEmail = ownerEmailMatch ? ownerEmailMatch[1].trim() : ownerLabel;
+
+          let shape = '标准';
+          let regionLabel = '';
+          let regionCode = '';
+          let liveRate = null;
+          card.querySelectorAll('.rt-chip').forEach((chip) => {
+            const txt = chip.textContent?.trim() || '';
+            const cTitle = chip.getAttribute('title') || '';
+            const rateM = txt.match(/([\d.]+)\s*CU\/h/i);
+            if (rateM) {
+              liveRate = Number(rateM[1]);
+            } else if (/机房区域/.test(cTitle)) {
+              regionLabel = txt;
+              const codeM = cTitle.match(/机房区域:\s*(.+)$/);
+              regionCode = codeM ? codeM[1].trim() : '';
+            } else if (txt) {
+              shape = txt;
+            }
+          });
+
+          const meters = Array.from(card.querySelectorAll('.meter')).map((m) => {
+            const lbl = m.querySelector('.meter-label')?.textContent?.trim() || '';
+            const val = m.querySelector('.meter-val')?.textContent?.trim() || '';
+            const fill = m.querySelector('.meter-fill');
+            const pctStr = fill?.style?.width || '0%';
+            const pct = parseNum(pctStr) ?? 0;
+            const tone = m.getAttribute('data-tone') || '';
+            const title = m.getAttribute('title') || '';
+            const parts = val.split('/');
+            const usedStr = parts[0] ? parts[0].trim() : val;
+            const totalStr = parts[1] ? parts[1].trim() : '';
+            let displayLbl = lbl;
+            let displayPct = pct;
+            if (/^GPU/i.test(lbl) && usedStr && totalStr) {
+              const uNum = parseNum(usedStr);
+              const tNum = parseNum(totalStr);
+              const utilMatch = lbl.match(/(\d+)%/);
+              displayLbl = utilMatch ? `GPU VRAM · 负载 ${utilMatch[1]}%` : 'GPU VRAM';
+              if (uNum != null && tNum && tNum > 0) {
+                displayPct = Math.min(100, Math.round((uNum / tNum) * 100));
+              }
+            }
+            return {
+              lbl: displayLbl,
+              used: usedStr,
+              total: totalStr,
+              pct: displayPct,
+              barPct: pct,
+              tone,
+              title,
+            };
+          });
+
+          let uptime = '--';
+          let usedCu = '--';
+          let idleLeft = '--';
+          let idleWarn = false;
+          let kernels = 0;
+          let uptimeTitle = '';
+          let idleTitle = '';
+          Array.from(card.querySelectorAll('.rt-meta > span')).forEach((sp) => {
+            const t = sp.textContent?.trim() || '';
+            if (!t || t === '·') return;
+            if (t.startsWith('运行 ')) {
+              uptime = t.replace(/^运行\s+/, '');
+              uptimeTitle = sp.getAttribute('title') || '';
+            } else if (t.includes('CU')) {
+              usedCu = t;
+            } else if (t.startsWith('闲置 ') || t.startsWith('凭证 ')) {
+              idleLeft = t.replace(/^(闲置|凭证)\s+/, '');
+              idleTitle = sp.getAttribute('title') || '';
+              if ((sp.getAttribute('style') || '').includes('amber')) idleWarn = true;
+            } else if (t.startsWith('内核 ')) {
+              kernels = parseNum(t) || 0;
+            }
+          });
+
+          const delBtn = card.querySelector('[data-action="delete-rt"]');
+          const kaBtn = card.querySelector('[data-action="keepalive-now"]');
+          const accountId = delBtn?.getAttribute('data-account-id') || kaBtn?.getAttribute('data-account-id') || '';
+
+          return {
+            idx,
+            shortId,
+            accel,
+            shape,
+            ownerLabel,
+            ownerEmail,
+            accountId,
+            regionLabel,
+            regionCode,
+            liveRate,
+            meters,
+            uptime,
+            uptimeTitle,
+            usedCu,
+            idleLeft,
+            idleTitle,
+            idleWarn,
+            kernels,
+            kaBusy: Boolean(kaBtn?.disabled),
+            delBusy: Boolean(delBtn?.disabled),
+          };
+        });
+      }
+
+      function renderAccountBar() {
+        parsedAccounts = parseAccounts();
         const active = parsedAccounts.find((a) => a.isActive) || parsedAccounts[0];
         if (!active) return;
 
-        ccAccDot.className = `status-dot ${active.hasError ? 'error' : 'online'}`;
-        ccAccLabel.textContent = active.name;
-        if (active.tier && active.tier !== 'FREE') {
-          ccAccTier.hidden = false;
-          ccAccTier.textContent = active.tier;
-          ccAccTier.setAttribute('data-tone', active.tierTone || 'pro');
+        ccAvatarSq.textContent = active.initial;
+        ccAcctName.textContent = active.name;
+        if (active.tier) {
+          ccAcctTier.hidden = false;
+          ccAcctTier.textContent = active.tier;
+          ccAcctTier.className = `cc-tier-tag${active.tierTone === 'pro' ? ' pro' : active.tierTone === 'proplus' ? ' proplus' : ''}`;
         } else {
-          ccAccTier.hidden = true;
-        }
-        ccAccCu.textContent = active.cuVal != null ? formatCuShort(active.cuVal) : active.cuText;
-        ccAccCu.classList.toggle('zero', active.cuVal === 0);
-
-        // 全局汇总：总 CU + 运行实例数 + 实时总消耗速率
-        const rtCards = Array.from(runtimesList?.querySelectorAll('.rt-card') || []);
-        let totalRate = 0;
-        let hasRate = false;
-        rtCards.forEach((card) => {
-          for (const chip of card.querySelectorAll('.rt-chip')) {
-            const m = chip.textContent?.match(/([\d.]+)\s*CU\/h/i);
-            if (m) {
-              totalRate += Number(m[1]);
-              hasRate = true;
-            }
-          }
-        });
-        const totalCu = parsedAccounts.reduce((sum, a) => sum + (Number.isFinite(a.cuVal) ? a.cuVal : 0), 0);
-        const totalRuntimes = rtCards.length;
-
-        if (totalRuntimes > 0) {
-          ccGlobalSummary.hidden = false;
-          ccGlobalSummary.textContent = hasRate ? `${totalRuntimes}台 · ${totalRate.toFixed(2)}/h` : `${totalRuntimes}台运行`;
-          ccGlobalSummary.classList.add('burning');
-          ccGlobalSummary.title = `全部账号合计 ${formatCuShort(totalCu)} · 当前共 ${totalRuntimes} 台运行中`;
-        } else if (parsedAccounts.length > 1) {
-          ccGlobalSummary.hidden = false;
-          ccGlobalSummary.textContent = `总 ${formatCuShort(totalCu)}`;
-          ccGlobalSummary.classList.remove('burning');
-          ccGlobalSummary.title = `全部 ${parsedAccounts.length} 个已登录账号合计可用算力`;
-        } else {
-          ccGlobalSummary.hidden = true;
+          ccAcctTier.hidden = true;
         }
 
-        // MCP 联动状态
-        ccMcpPillText.textContent = `MCP → ${active.name}`;
+        const totalCu = parsedAccounts.reduce((s, a) => s + (Number.isFinite(a.cuVal) ? a.cuVal : 0), 0);
+        if (active.cuVal != null) {
+          ccQuotaVal.innerHTML = `${esc(fmtCu(active.cuVal))}<span class="unit">CU</span>`;
+          ccQuotaVal.classList.toggle('warn', active.cuVal < 10);
+        } else {
+          ccQuotaVal.textContent = active.cuText;
+          ccQuotaVal.classList.add('warn');
+        }
 
-        const menuHeaderHtml = parsedAccounts.length > 1
-          ? `<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 8px 5px;font-size:10.5px;color:var(--ag-muted);border-bottom:1px solid var(--ag-border);margin-bottom:2px;"><span>全部账号 (${parsedAccounts.length})</span><span style="font-variant-numeric:tabular-nums;">合计 ${escapeHtmlLocal(formatCuShort(totalCu))}</span></div>`
-          : '';
+        if (parsedAccounts.length > 1) {
+          ccQuotaSub.hidden = false;
+          ccQuotaSub.textContent = `总 ${fmtCu(totalCu)} CU`;
+        } else {
+          ccQuotaSub.hidden = true;
+        }
 
-        // 渲染下拉切号菜单
-        const rowsHtml = parsedAccounts
-          .map((acc) => {
-            const tierBadge = acc.tier
-              ? `<span class="tier-badge" data-tone="${escapeHtmlLocal(acc.tierTone || 'neutral')}">${escapeHtmlLocal(acc.tier)}</span>`
-              : '';
-            const curTag = acc.isActive ? '<span class="acc-current-tag">当前</span>' : '';
-            const rtBadge = acc.rtCount > 0 ? `<span class="cc-menu-rt">${acc.rtCount}台</span>` : '';
-            const cuDisp = acc.cuVal != null ? formatCuShort(acc.cuVal) : acc.cuText;
+        ccSbMcpTxt.textContent = `MCP → ${active.name}`;
+
+        const rows = parsedAccounts
+          .map((a) => {
+            const tierCls = a.tierTone === 'pro' ? ' pro' : a.tierTone === 'proplus' ? ' proplus' : '';
+            const rtHint = a.rtCount > 0 ? `<span class="cc-menu-rt">● ${a.rtCount} RUNNING</span>` : '';
+            const cuDisp = a.cuVal != null ? `${fmtCu(a.cuVal)} CU` : a.cuText;
             return (
-              `<button type="button" class="cc-menu-item${acc.isActive ? ' active' : ''}" data-cc-pick-account="${escapeHtmlLocal(acc.id)}">` +
-                '<span class="cc-menu-left">' +
-                  `<span class="cc-menu-top"><span class="cc-menu-name">${escapeHtmlLocal(acc.name)}</span>${tierBadge}${curTag}</span>` +
-                  `<span class="cc-menu-email">${escapeHtmlLocal(acc.email)}</span>` +
+              `<button type="button" class="cc-menu-row${a.isActive ? ' active' : ''}" data-cc-switch="${esc(a.id)}">` +
+                '<span class="cc-menu-ident">' +
+                  `<span class="cc-avatar-sq">${esc(a.initial)}</span>` +
+                  '<span class="cc-menu-txt">' +
+                    `<span class="cc-menu-top"><span class="cc-menu-name">${esc(a.name)}</span><span class="cc-tier-tag${tierCls}">${esc(a.tier)}</span></span>` +
+                    `<span class="cc-menu-email">${esc(a.email)}</span>` +
+                  '</span>' +
                 '</span>' +
-                `<span class="cc-menu-right">${rtBadge}<span class="cc-acc-cu${acc.cuVal === 0 ? ' zero' : ''}">${escapeHtmlLocal(cuDisp)}</span></span>` +
+                `<span class="cc-menu-metrics"><span class="cc-menu-cu${a.cuVal === 0 ? ' zero' : ''}">${esc(cuDisp)}</span>${rtHint}</span>` +
               '</button>'
             );
           })
           .join('');
 
-        ccAccountMenu.innerHTML =
-          menuHeaderHtml +
-          rowsHtml +
-          '<div class="cc-menu-foot">' +
-            '<button type="button" class="btn btn-sm" data-cc-menu-action="add">+ 添加账号</button>' +
-            '<button type="button" class="btn btn-sm btn-ghost" data-cc-menu-action="settings">管理与 OAuth ⚙</button>' +
+        ccAcctMenu.innerHTML =
+          `<div class="cc-menu-hdr"><span>ACCOUNTS · ${parsedAccounts.length}</span><span>TOTAL ${esc(fmtCu(totalCu))} CU</span></div>` +
+          `<div class="cc-menu-list">${rows}</div>` +
+          '<div class="cc-menu-ftr">' +
+            '<button type="button" class="cc-ftr-btn" data-cc-menu-act="add">+ 添加账号</button>' +
+            '<button type="button" class="cc-ftr-btn" data-cc-menu-act="settings">账号与 OAuth ⚙</button>' +
           '</div>';
       }
 
-      function renderControlStrip() {
-        const kaOn = keepAliveSwitch?.getAttribute('aria-checked') === 'true';
-        ccKeepAlivePill.classList.toggle('on', kaOn);
-        ccKeepAlivePill.disabled = Boolean(keepAliveSwitch?.disabled);
-        ccKeepAlivePillText.textContent = kaOn ? '保活 · 4m 开' : '保活 · 已关';
+      function renderInstances() {
+        const list = parseRuntimes();
+        const has = list.length > 0;
+        instancesStage.style.display = has ? '' : 'none';
+        if (!has) {
+          ccServerList.innerHTML = '';
+          return false;
+        }
 
-        const proxyText = proxyModeTag?.textContent?.trim() || '直连';
-        ccProxyPillText.textContent = `代理 · ${proxyText}`;
-        ccProxyPill.classList.toggle('on', proxyText !== '直连' && proxyText !== '未开启');
-      }
+        ccInstCount.textContent = String(list.length);
+        const totalRate = list.reduce((s, r) => s + (Number.isFinite(r.liveRate) ? r.liveRate : 0), 0);
+        if (totalRate > 0) {
+          ccInstRateSummary.textContent = `${totalRate.toFixed(2)} CU/h`;
+          ccInstRateSummary.className = 'cc-head-right live';
+        } else {
+          ccInstRateSummary.textContent = `${list.length} online`;
+          ccInstRateSummary.className = 'cc-head-right';
+        }
 
-      function enhanceRuntimeCards() {
-        const cards = Array.from(runtimesList?.querySelectorAll('.rt-card') || []);
-        const byLabel = new Map();
+        const accLookup = new Map();
         parsedAccounts.forEach((a) => {
-          byLabel.set(a.name.toLowerCase(), a);
-          byLabel.set(a.id.toLowerCase(), a);
-          byLabel.set(a.email.toLowerCase(), a);
+          accLookup.set(a.id.toLowerCase(), a);
+          accLookup.set(a.name.toLowerCase(), a);
+          accLookup.set(a.email.toLowerCase(), a);
         });
         const fallbackAcc = parsedAccounts.find((a) => a.isActive) || parsedAccounts[0];
 
-        cards.forEach((card) => {
-          const meta = card.querySelector('.rt-meta');
-          if (!meta || meta.querySelector('.cc-eta-val')) return;
+        ccServerList.innerHTML = list
+          .map((rt) => {
+            const hw = getHwProfile(rt.accel, rt.shape, '');
+            const ownerAcc =
+              accLookup.get(rt.accountId.toLowerCase()) ||
+              accLookup.get(rt.ownerLabel.toLowerCase()) ||
+              fallbackAcc;
+            const eta =
+              rt.liveRate && rt.liveRate > 0 && ownerAcc && Number.isFinite(ownerAcc.cuVal) && ownerAcc.cuVal > 0
+                ? fmtEta(ownerAcc.cuVal / rt.liveRate)
+                : '--';
 
-          let rate = null;
-          for (const chip of card.querySelectorAll('.rt-chip')) {
-            const m = chip.textContent?.match(/([\d.]+)\s*CU\/h/i);
-            if (m) {
-              rate = Number(m[1]);
-              break;
-            }
-          }
-          if (!rate || rate <= 0) return;
+            const regionStr = rt.regionCode
+              ? `${rt.regionCode}${rt.regionLabel ? ` (${rt.regionLabel})` : ''}`
+              : (rt.regionLabel || '');
 
-          const ownerChip = card.querySelector('.rt-acc-chip')?.textContent?.trim()?.toLowerCase() || '';
-          const ownerAcc = byLabel.get(ownerChip) || fallbackAcc;
-          if (!ownerAcc || !Number.isFinite(ownerAcc.cuVal) || ownerAcc.cuVal <= 0) return;
+            const subParts = [
+              `<button type="button" class="cc-id-btn" data-cc-copy-id="${esc(rt.shortId)}" title="点击复制实例 ID">${esc(rt.shortId)}</button>`,
+              regionStr ? `<span>${esc(regionStr)}</span>` : '',
+              rt.ownerLabel ? `<span>${esc(rt.ownerLabel)}</span>` : '',
+              hw.key !== 'CPU' ? `<span>${esc(hw.vram)}</span>` : '',
+            ].filter(Boolean);
 
-          const eta = formatEtaHours(ownerAcc.cuVal / rate);
-          if (!eta) return;
+            const gaugesHtml = rt.meters.length
+              ? `<div class="cc-gauges${rt.meters.length === 1 ? ' single' : ''}">` +
+                rt.meters
+                  .map((m) => {
+                    const fillCls =
+                      m.tone === 'danger' || m.pct >= 90
+                        ? ' danger'
+                        : m.tone === 'warn' || m.pct >= 75
+                        ? ' warn'
+                        : m.lbl.startsWith('GPU')
+                        ? ' ok'
+                        : '';
+                    return (
+                      `<div class="cc-gauge" title="${esc(m.title)}">` +
+                        `<div class="cc-gauge-top"><span class="cc-gauge-lbl">${esc(m.lbl)}</span><span class="cc-gauge-pct">${Math.round(m.pct)}%</span></div>` +
+                        `<div class="cc-gauge-val">${esc(m.used)}${m.total ? `<span class="denom"> / ${esc(m.total)}</span>` : ''}</div>` +
+                        `<div class="cc-bar"><div class="cc-bar-fill${fillCls}" style="width:${Math.min(100, Math.max(2, m.pct))}%"></div></div>` +
+                      '</div>'
+                    );
+                  })
+                  .join('') +
+                '</div>'
+              : '';
 
-          const sep = document.createElement('span');
-          sep.className = 'cc-eta-sep';
-          sep.textContent = '·';
-          const etaEl = document.createElement('span');
-          etaEl.className = 'cc-eta-val';
-          etaEl.textContent = `续航 ${eta}`;
-          etaEl.title = `按 ${ownerAcc.name} 剩余 ${formatCuShort(ownerAcc.cuVal)} ÷ ${rate.toFixed(2)} CU/h 估算`;
-          meta.appendChild(sep);
-          meta.appendChild(etaEl);
-        });
+            const armed = armedDeleteMap.has(rt.shortId);
+            const delLabel = rt.delBusy ? '释放中...' : armed ? '确认释放?' : '释放实例';
+            const delCls = `cc-op-btn danger${armed ? ' armed' : ''}`;
+
+            return (
+              `<article class="cc-server-card" data-cc-rt-idx="${rt.idx}" data-cc-rt-id="${esc(rt.shortId)}">` +
+                '<div class="cc-server-hdr">' +
+                  '<div class="cc-server-hdr-top">' +
+                    '<div class="cc-server-title-grp">' +
+                      '<span class="cc-run-badge"><span class="cc-run-led"></span>RUNNING</span>' +
+                      `<span class="cc-server-hw">${esc(hw.title)} · ${esc(rt.shape)}</span>` +
+                    '</div>' +
+                    (rt.liveRate != null
+                      ? `<span class="cc-server-rate">${rt.liveRate.toFixed(2)}<span class="unit"> CU/h</span></span>`
+                      : '') +
+                  '</div>' +
+                  `<div class="cc-server-sub">${subParts.join('<span class="cc-sep">·</span>')}</div>` +
+                '</div>' +
+                gaugesHtml +
+                '<div class="cc-kv-grid">' +
+                  `<div class="cc-kv-cell" title="${esc(rt.uptimeTitle)}"><span class="cc-kv-k">运行时长</span><span class="cc-kv-v">${esc(rt.uptime)}</span></div>` +
+                  `<div class="cc-kv-cell"><span class="cc-kv-k">本次消耗</span><span class="cc-kv-v">${esc(rt.usedCu)}</span></div>` +
+                  `<div class="cc-kv-cell" title="按所属账号余额 ÷ 实时消耗速率估算"><span class="cc-kv-k">预计续航</span><span class="cc-kv-v${eta !== '--' ? ' emerald' : ' muted'}">${esc(eta)}</span></div>` +
+                  `<div class="cc-kv-cell" title="${esc(rt.idleTitle)}"><span class="cc-kv-k">闲置回收</span><span class="cc-kv-v${rt.idleWarn ? ' amber' : ''}">${esc(rt.idleLeft)}</span></div>` +
+                '</div>' +
+                '<div class="cc-server-ops">' +
+                  `<span class="cc-kernel-info"><span class="cc-kernel-dot${rt.kernels > 0 ? ' active' : ''}"></span>内核 ${rt.kernels}</span>` +
+                  '<div class="cc-ops-btns">' +
+                    `<button type="button" class="cc-op-btn" data-cc-op="keepalive" data-cc-idx="${rt.idx}" ${rt.kaBusy ? 'disabled' : ''}>${rt.kaBusy ? '续期中...' : '续期'}</button>` +
+                    `<button type="button" class="cc-op-btn" data-cc-op="copy" data-cc-idx="${rt.idx}">复制</button>` +
+                    `<button type="button" class="${delCls}" data-cc-op="delete" data-cc-idx="${rt.idx}" data-cc-key="${esc(rt.shortId)}" ${rt.delBusy ? 'disabled' : ''}>${delLabel}</button>` +
+                  '</div>' +
+                '</div>' +
+              '</article>'
+            );
+          })
+          .join('');
+        return true;
       }
 
-      function syncAllConsoleState() {
-        const authed = Boolean(accountsSection && !accountsSection.hidden && accountsCardList?.querySelector('.acc-card'));
-        const addingAccount = Boolean(addAccountDrawer && !addAccountDrawer.hidden);
-        const hasRuntimes = Boolean(runtimesList?.querySelector('.rt-card'));
-        const queueRunning = Boolean(
+      function renderDeploySection(hasRuntimes) {
+        const isQueuing = Boolean(
           (queueStatusBox && !queueStatusBox.hidden) ||
           /停止/.test(queueActionBtn?.textContent || '')
         );
+        const collapsed = hasRuntimes && !isQueuing && !deployExpandedManual;
+        ccDeployCard.classList.toggle('collapsed', collapsed);
 
-        document.body.classList.toggle('cc-authed', authed);
-        document.body.classList.toggle('cc-adding-account', addingAccount);
-        document.body.classList.toggle('cc-has-runtimes', hasRuntimes);
-        document.body.classList.toggle('cc-queue-running', queueRunning);
+        const active = parsedAccounts.find((a) => a.isActive) || parsedAccounts[0];
+        ccDeployTitle.textContent = hasRuntimes ? '+ 部署 / 抢占新实例' : '部署 / 抢占算力实例';
+        ccDeployTarget.textContent = active ? `· ${active.name}` : '';
+        ccDeployHdrRight.classList.toggle('queuing', isQueuing);
+        ccDeployStatusBadge.textContent = isQueuing ? `排队 ${queueAttemptsText?.textContent || ''}` : '空闲';
+        ccDeployToggleTxt.textContent = hasRuntimes && !isQueuing ? (collapsed ? '展开 ▾' : '收起 ▴') : '';
 
-        if (queueHintEl) {
-          const expanded = document.body.classList.contains('cc-queue-expanded');
-          queueHintEl.textContent = expanded ? '收起 ▴' : '展开 ▾';
+        // 解析原生 #specSelect 选项渲染硬件规格卡片网格
+        const options = Array.from(specSelect?.options || [])
+          .filter((o) => o.value)
+          .map((o) => {
+            const [variant = '', accelerator = 'NONE', shape = 'STANDARD'] = o.value.split('|');
+            const hw = getHwProfile(accelerator, shape, variant);
+            return {
+              value: o.value,
+              disabled: o.disabled,
+              selected: o.value === specSelect.value,
+              hw,
+            };
+          });
+
+        const cats = ['ALL', ...['GPU', 'TPU', 'CPU'].filter((c) => options.some((o) => o.hw.cat === c))];
+        if (!cats.includes(activeSpecCat)) activeSpecCat = 'ALL';
+
+        if (cats.length > 2) {
+          ccCatTabs.hidden = false;
+          ccCatTabs.innerHTML = cats
+            .map((c) => {
+              const label = c === 'ALL' ? `全部 (${options.length})` : c;
+              return `<button type="button" class="cc-cat-tab${activeSpecCat === c ? ' active' : ''}" data-cc-cat="${c}">${label}</button>`;
+            })
+            .join('');
+        } else {
+          ccCatTabs.hidden = true;
         }
 
-        // 版本更新小红点提示
+        const visibleOpts = activeSpecCat === 'ALL' ? options : options.filter((o) => o.hw.cat === activeSpecCat);
+        ccSpecGrid.innerHTML = visibleOpts
+          .map((o) => {
+            const h = o.hw;
+            const disTag = o.disabled ? ' · 无权限' : '';
+            return (
+              `<button type="button" class="cc-spec-card${o.selected ? ' selected' : ''}" data-cc-spec="${esc(o.value)}" ${o.disabled || isQueuing ? 'disabled' : ''}>` +
+                `<div class="cc-spec-top"><span class="cc-spec-name">${esc(h.title)}</span><span class="cc-spec-shape${h.isHighMem ? ' highmem' : ''}">${esc(h.shapeLabel)}</span></div>` +
+                `<div class="cc-spec-vram">${esc(h.vram)}</div>` +
+                `<div class="cc-spec-meta">${esc(h.meta)}${disTag}</div>` +
+              '</button>'
+            );
+          })
+          .join('');
+
+        if (document.activeElement !== ccIntervalInput && intervalInput) {
+          ccIntervalInput.value = intervalInput.value || '30';
+        }
+        ccIntervalInput.disabled = isQueuing;
+        ccLaunchCta.classList.toggle('stop', isQueuing);
+        ccLaunchCta.textContent = isQueuing ? '停止排队' : '启动抢算力';
+
+        // 终端日志区
+        if (isQueuing) {
+          ccTermBox.hidden = false;
+          ccTermStatus.textContent = queueStatusText?.textContent?.trim() || '正在排队...';
+          ccTermAttempts.textContent = queueAttemptsText?.textContent?.trim() || '#0';
+          ccTermLogs.textContent = queueLogsBox?.textContent?.trim() || '等待轮询日志...';
+          ccTermLogs.scrollTop = ccTermLogs.scrollHeight;
+        } else {
+          ccTermBox.hidden = true;
+        }
+      }
+
+      function renderStatusBar() {
+        const kaOn = keepAliveSwitch?.getAttribute('aria-checked') === 'true';
+        ccSbKeepAlive.classList.toggle('on', kaOn);
+        ccSbKeepAlive.disabled = Boolean(keepAliveSwitch?.disabled);
+        ccSbKeepAliveTxt.textContent = kaOn ? '保活 4m ON' : '保活 OFF';
+
+        const pText = proxyModeTag?.textContent?.trim() || '直连';
+        ccSbProxyTxt.textContent = `代理: ${pText}`;
+        ccSbProxy.classList.toggle('on', pText !== '直连' && pText !== '未开启');
+      }
+
+      function syncAll() {
+        const authed = Boolean(accountsSection && !accountsSection.hidden && accountsCardList?.querySelector('.acc-card'));
+        const addingAccount = Boolean(addAccountDrawer && !addAccountDrawer.hidden);
+        document.body.classList.toggle('cc-authed', authed);
+        document.body.classList.toggle('cc-adding-account', addingAccount);
+
         const hasUpdate = Boolean(updateStatusTag && !updateStatusTag.hidden);
         if (pluginVersion) {
           pluginVersion.classList.toggle('cc-has-update', viewMode === 'console' && hasUpdate);
-          pluginVersion.title = hasUpdate ? `发现新版本 ${updateStatusTag.textContent}，点击前往更新` : '';
+          pluginVersion.title = hasUpdate ? `发现新版本 ${updateStatusTag.textContent}，点击查看` : '';
         }
 
-        if (authed) {
-          renderAccountBarAndMenu();
-          renderControlStrip();
-          enhanceRuntimeCards();
-        } else {
+        if (!authed) {
           setMenuOpen(false);
+          return;
         }
+
+        renderAccountBar();
+        const hasRuntimes = renderInstances();
+        renderDeploySection(hasRuntimes);
+        renderStatusBar();
       }
 
       function scheduleSync() {
@@ -4718,15 +5908,14 @@
         syncScheduled = true;
         requestAnimationFrame(() => {
           syncScheduled = false;
-          syncAllConsoleState();
+          syncAll();
         });
       }
 
-      // 事件绑定
+      // ==================== 事件绑定 ====================
       modeSwitch.addEventListener('click', (e) => {
         const btn = e.target.closest?.('[data-cc-mode]');
-        if (!btn) return;
-        applyViewMode(btn.getAttribute('data-cc-mode'));
+        if (btn) applyViewMode(btn.getAttribute('data-cc-mode'));
       });
 
       pluginVersion?.addEventListener('click', () => {
@@ -4735,95 +5924,131 @@
         setTimeout(() => updateCard?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
       });
 
-      ccAccountTrigger.addEventListener('click', (e) => {
+      ccAcctTrigger.addEventListener('click', (e) => {
         e.stopPropagation();
         setMenuOpen(!menuOpen);
       });
 
-      ccQuickAddBtn.addEventListener('click', () => {
+      ccAddAcctBtn.addEventListener('click', () => {
         setMenuOpen(false);
         openAddAccountBtn?.click();
       });
 
-      ccAccountMenu.addEventListener('click', (e) => {
-        const actBtn = e.target.closest?.('[data-cc-menu-action]');
-        if (actBtn) {
-          const act = actBtn.getAttribute('data-cc-menu-action');
+      ccAcctMenu.addEventListener('click', (e) => {
+        const act = e.target.closest?.('[data-cc-menu-act]')?.getAttribute('data-cc-menu-act');
+        if (act) {
           setMenuOpen(false);
           if (act === 'add') openAddAccountBtn?.click();
           else if (act === 'settings') settingsToggleBtn?.click();
           return;
         }
-        const item = e.target.closest?.('[data-cc-pick-account]');
-        if (!item) return;
-        const targetId = item.getAttribute('data-cc-pick-account');
+        const targetId = e.target.closest?.('[data-cc-switch]')?.getAttribute('data-cc-switch');
+        if (!targetId) return;
         setMenuOpen(false);
         const card = Array.from(accountsCardList?.querySelectorAll('.acc-card') || []).find(
           (c) => c.getAttribute('data-card-account') === targetId
         );
-        const switchBtn = card?.querySelector('[data-acc-switch]');
-        if (switchBtn) switchBtn.click();
+        card?.querySelector('[data-acc-switch]')?.click();
       });
 
-      ccKeepAlivePill.addEventListener('click', () => {
+      // 实例操作按钮代理到原生逻辑 + 两段式防误删
+      ccServerList.addEventListener('click', (e) => {
+        const copyIdBtn = e.target.closest?.('[data-cc-copy-id]');
+        if (copyIdBtn) {
+          const rid = copyIdBtn.getAttribute('data-cc-copy-id');
+          if (rid) navigator.clipboard?.writeText(rid).then(() => flashToast(`已复制 ${rid}`));
+          return;
+        }
+        const opBtn = e.target.closest?.('[data-cc-op]');
+        if (!opBtn || opBtn.disabled) return;
+        const op = opBtn.getAttribute('data-cc-op');
+        const idx = Number(opBtn.getAttribute('data-cc-idx'));
+        const nativeCard = runtimesList?.querySelectorAll('.rt-card')?.[idx];
+        if (!nativeCard) return;
+
+        if (op === 'keepalive') {
+          nativeCard.querySelector('[data-action="keepalive-now"]')?.click();
+        } else if (op === 'copy') {
+          nativeCard.querySelector('[data-action="copy-rt"]')?.click();
+        } else if (op === 'delete') {
+          const key = opBtn.getAttribute('data-cc-key') || String(idx);
+          const existing = armedDeleteMap.get(key);
+          if (existing) {
+            clearTimeout(existing.timer);
+            armedDeleteMap.delete(key);
+            nativeCard.querySelector('[data-action="delete-rt"]')?.click();
+            scheduleSync();
+          } else {
+            const timer = setTimeout(() => {
+              armedDeleteMap.delete(key);
+              scheduleSync();
+            }, 3500);
+            armedDeleteMap.set(key, { timer });
+            scheduleSync();
+          }
+        }
+      });
+
+      ccDeployHdr.addEventListener('click', () => {
+        if (!ccServerList.children.length) return;
+        if (/停止/.test(queueActionBtn?.textContent || '')) return;
+        deployExpandedManual = !deployExpandedManual;
+        scheduleSync();
+      });
+
+      ccCatTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest?.('[data-cc-cat]');
+        if (!btn) return;
+        activeSpecCat = btn.getAttribute('data-cc-cat') || 'ALL';
+        scheduleSync();
+      });
+
+      ccSpecGrid.addEventListener('click', (e) => {
+        const card = e.target.closest?.('[data-cc-spec]');
+        if (!card || card.disabled || !specSelect) return;
+        const val = card.getAttribute('data-cc-spec');
+        if (!val) return;
+        specSelect.value = val;
+        specSelect.dispatchEvent(new Event('change', { bubbles: true }));
+        scheduleSync();
+      });
+
+      ccIntervalInput.addEventListener('change', () => {
+        const val = Math.max(15, Math.min(300, Number(ccIntervalInput.value || 30)));
+        ccIntervalInput.value = String(val);
+        if (intervalInput) {
+          intervalInput.value = String(val);
+          intervalInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+
+      ccLaunchCta.addEventListener('click', () => {
+        queueActionBtn?.click();
+      });
+
+      ccSbKeepAlive.addEventListener('click', () => {
         keepAliveSwitch?.click();
       });
 
-      ccProxyPill.addEventListener('click', () => {
+      ccSbProxy.addEventListener('click', () => {
         settingsToggleBtn?.click();
         setTimeout(() => proxySettingsCard?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
       });
 
-      // 点击空白或按 Esc 关闭切号下拉菜单
       document.addEventListener('click', (e) => {
-        if (menuOpen && !accountWrap.contains(e.target)) {
-          setMenuOpen(false);
-        }
+        if (menuOpen && !acctWrap.contains(e.target)) setMenuOpen(false);
       });
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && menuOpen) setMenuOpen(false);
       });
 
-      // 控制台模式下为「释放」按钮加两段式防误触确认（捕获阶段拦截）
-      runtimesList?.addEventListener(
-        'click',
-        (e) => {
-          if (!document.body.classList.contains('console-mode')) return;
-          const btn = e.target.closest?.('[data-action="delete-rt"]');
-          if (!btn || btn.disabled) return;
-          if (btn.dataset.ccConfirm === '1') {
-            clearTimeout(Number(btn.dataset.ccTimer || 0));
-            delete btn.dataset.ccConfirm;
-            delete btn.dataset.ccTimer;
-            btn.classList.remove('cc-confirm-armed');
-            btn.textContent = btn.dataset.ccOrigText || '释放';
-            return;
-          }
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          btn.dataset.ccOrigText = btn.textContent || '释放';
-          btn.dataset.ccConfirm = '1';
-          btn.classList.add('cc-confirm-armed');
-          btn.textContent = '确认释放?';
-          const timer = setTimeout(() => {
-            if (!btn.isConnected) return;
-            delete btn.dataset.ccConfirm;
-            delete btn.dataset.ccTimer;
-            btn.classList.remove('cc-confirm-armed');
-            btn.textContent = btn.dataset.ccOrigText || '释放';
-          }, 3500);
-          btn.dataset.ccTimer = String(timer);
-        },
-        true
-      );
-
-      // 监听原生视图变化自动同步
+      // 监听原生 DOM 更新，保持实时同步
       const mo = new MutationObserver(() => scheduleSync());
-      [accountsCardList, runtimesList, proxyModeTag, updateStatusTag].forEach((node) => {
-        if (node) mo.observe(node, { childList: true, subtree: true, characterData: true, attributes: true });
+      [accountsCardList, runtimesList, specSelect, queueLogsBox, queueStatusText, queueAttemptsText, proxyModeTag, updateStatusTag].forEach((n) => {
+        if (n) mo.observe(n, { childList: true, subtree: true, characterData: true, attributes: true });
       });
-      [accountsSection, addAccountDrawer, runtimesSection, queueSection, queueStatusBox, keepAliveSwitch].forEach((node) => {
-        if (node) mo.observe(node, { attributes: true, attributeFilter: ['hidden', 'aria-checked', 'disabled'] });
+      [accountsSection, addAccountDrawer, queueStatusBox, keepAliveSwitch].forEach((n) => {
+        if (n) mo.observe(n, { attributes: true, attributeFilter: ['hidden', 'aria-checked', 'disabled'] });
       });
       if (queueActionBtn) {
         mo.observe(queueActionBtn, { childList: true, characterData: true, subtree: true });
