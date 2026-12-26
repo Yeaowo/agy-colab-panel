@@ -4611,7 +4611,7 @@
     }
     .cc-gauges.single { grid-template-columns: 1fr; }
     .cc-gauge {
-      padding: 8px 10px;
+      padding: 8px 9px 7px;
       border-radius: 6px;
       background: var(--cc-well);
       border: 1px solid var(--cc-border-soft);
@@ -4627,6 +4627,9 @@
       gap: 6px;
     }
     .cc-gauge-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       font-family: var(--cc-mono);
       font-size: 10px;
       font-weight: 600;
@@ -4637,16 +4640,29 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .cc-gauge-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      flex: none;
+    }
     .cc-gauge-pct {
       font-family: var(--cc-mono);
-      font-size: 11px;
-      font-weight: 650;
+      font-size: 12px;
+      font-weight: 700;
       color: var(--cc-fg);
       font-variant-numeric: tabular-nums;
     }
+    .cc-gauge-val-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
     .cc-gauge-val {
       font-family: var(--cc-mono);
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 600;
       color: var(--cc-fg);
       font-variant-numeric: tabular-nums;
@@ -4655,9 +4671,70 @@
       text-overflow: ellipsis;
     }
     .cc-gauge-val .denom {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 400;
       color: var(--cc-muted);
+    }
+    .cc-gauge-peak {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex: none;
+    }
+    .cc-chart-well {
+      position: relative;
+      height: 56px;
+      width: 100%;
+      border-radius: 5px;
+      background: #07090d;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    body.console-mode.cc-light .cc-chart-well {
+      background: #edf1f7;
+      border-color: rgba(15, 23, 42, 0.09);
+    }
+    .cc-chart-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .cc-chart-head {
+      position: absolute;
+      right: 2px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--dot-c, #38bdf8);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot-c, #38bdf8) 26%, transparent);
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+    .cc-chart-scale {
+      position: absolute;
+      top: 2px;
+      right: 4px;
+      font-family: var(--cc-mono);
+      font-size: 8.5px;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.24);
+      pointer-events: none;
+      font-variant-numeric: tabular-nums;
+    }
+    body.console-mode.cc-light .cc-chart-scale {
+      color: rgba(15, 23, 42, 0.34);
+    }
+    .cc-chart-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted);
+      font-variant-numeric: tabular-nums;
     }
     .cc-bar {
       height: 5px;
@@ -5117,6 +5194,7 @@
 
     /* 窄屏适配 */
     @media (max-width: 390px) {
+      .cc-gauges { grid-template-columns: 1fr; }
       .cc-kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .cc-kv-cell:nth-child(3) { border-left: 0; border-top: 1px solid var(--cc-border-soft); }
       .cc-kv-cell:nth-child(4) { border-top: 1px solid var(--cc-border-soft); }
@@ -5228,6 +5306,158 @@
       let syncScheduled = false;
       let parsedAccounts = [];
       let armedDeleteMap = new Map(); // key -> { timer }
+
+      // ==================== 任务管理器风格实时曲线历史缓存 ====================
+      const HIST_KEY = 'agy_colab_metric_history_v1';
+      const HIST_MAX_POINTS = 60; // 60 个采样点（约 10 分钟持续曲线）
+      const HIST_TTL_MS = 24 * 3600 * 1000;
+      let metricHistory = {};
+      let histSaveTimer = null;
+      let telemetryFetchBusy = false;
+
+      function loadMetricHistory() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(HIST_KEY) || '{}');
+          if (!raw || typeof raw !== 'object') return {};
+          const cutoff = Date.now() - HIST_TTL_MS;
+          const cleaned = {};
+          for (const [k, arr] of Object.entries(raw)) {
+            if (!Array.isArray(arr) || !arr.length) continue;
+            const valid = arr
+              .filter((p) => p && Number.isFinite(p.t) && Number.isFinite(p.pct) && p.t >= cutoff)
+              .slice(-HIST_MAX_POINTS);
+            if (valid.length) cleaned[k] = valid;
+          }
+          return cleaned;
+        } catch {
+          return {};
+        }
+      }
+
+      metricHistory = loadMetricHistory();
+
+      function persistMetricHistorySoon() {
+        clearTimeout(histSaveTimer);
+        histSaveTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(HIST_KEY, JSON.stringify(metricHistory));
+          } catch {}
+        }, 600);
+      }
+
+      function metricTypeOf(label) {
+        const l = String(label || '').toUpperCase();
+        if (l.startsWith('RAM')) return 'ram';
+        if (l.startsWith('GPU')) return 'gpu';
+        if (l.startsWith('DISK')) return 'disk';
+        return 'other';
+      }
+
+      function recordMetricPoint(rtId, mType, pct, forceTick = false) {
+        if (!rtId || !Number.isFinite(pct)) return [];
+        const key = `${rtId}:${mType}`;
+        const now = Date.now();
+        const clamped = Math.max(0, Math.min(100, Math.round(pct * 10) / 10));
+        let arr = metricHistory[key];
+        if (!Array.isArray(arr)) {
+          arr = [];
+          metricHistory[key] = arr;
+        }
+        const last = arr[arr.length - 1];
+        const elapsed = last ? now - last.t : Infinity;
+        const delta = last ? Math.abs(clamped - last.pct) : Infinity;
+        if (!last || (forceTick && elapsed >= 7000) || elapsed >= 9500 || delta >= 0.8) {
+          arr.push({ t: now, pct: clamped });
+          if (arr.length > HIST_MAX_POINTS) {
+            arr.splice(0, arr.length - HIST_MAX_POINTS);
+          }
+          persistMetricHistorySoon();
+        }
+        return arr;
+      }
+
+      function formatSpanDuration(ms) {
+        if (!Number.isFinite(ms) || ms < 5000) return '刚启动';
+        const sec = Math.round(ms / 1000);
+        if (sec < 60) return `${sec}s`;
+        const min = Math.floor(sec / 60);
+        if (min < 60) return `${min}m`;
+        const hr = (min / 60).toFixed(1);
+        return `${hr}h`;
+      }
+
+      function getChartPalette(mType, pct, tone, isLight) {
+        if (tone === 'danger' || pct >= 90) {
+          return { stroke: isLight ? '#dc2626' : '#ef4444', fill: '#ef4444' };
+        }
+        if (tone === 'warn' || pct >= 75) {
+          return { stroke: isLight ? '#d97706' : '#f59e0b', fill: '#f59e0b' };
+        }
+        if (mType === 'ram') {
+          return { stroke: isLight ? '#0284c7' : '#38bdf8', fill: isLight ? '#0284c7' : '#38bdf8' };
+        }
+        if (mType === 'gpu') {
+          return { stroke: isLight ? '#059669' : '#10b981', fill: isLight ? '#059669' : '#10b981' };
+        }
+        return { stroke: isLight ? '#475569' : '#94a3b8', fill: isLight ? '#475569' : '#94a3b8' };
+      }
+
+      function buildTaskMgrChartSvg(points, palette, gradId, isLight) {
+        const W = 200;
+        const H = 56;
+        const PAD_TOP = 5;
+        const PAD_BOT = 4;
+        const usableH = H - PAD_TOP - PAD_BOT;
+        const gridColor = isLight ? 'rgba(15,23,42,0.085)' : 'rgba(255,255,255,0.065)';
+
+        const gridLines =
+          `<line x1="0" y1="${(PAD_TOP + usableH * 0.25).toFixed(1)}" x2="${W}" y2="${(PAD_TOP + usableH * 0.25).toFixed(1)}" stroke="${gridColor}" stroke-width="0.7" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="0" y1="${(PAD_TOP + usableH * 0.5).toFixed(1)}" x2="${W}" y2="${(PAD_TOP + usableH * 0.5).toFixed(1)}" stroke="${gridColor}" stroke-width="0.7" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="0" y1="${(PAD_TOP + usableH * 0.75).toFixed(1)}" x2="${W}" y2="${(PAD_TOP + usableH * 0.75).toFixed(1)}" stroke="${gridColor}" stroke-width="0.7" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="40" y1="0" x2="40" y2="${H}" stroke="${gridColor}" stroke-width="0.6" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="80" y1="0" x2="80" y2="${H}" stroke="${gridColor}" stroke-width="0.6" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="120" y1="0" x2="120" y2="${H}" stroke="${gridColor}" stroke-width="0.6" vector-effect="non-scaling-stroke"/>` +
+          `<line x1="160" y1="0" x2="160" y2="${H}" stroke="${gridColor}" stroke-width="0.6" vector-effect="non-scaling-stroke"/>`;
+
+        const pts = Array.isArray(points) && points.length ? points : [{ t: Date.now(), pct: 0 }];
+        const stepX = (W - 6) / (HIST_MAX_POINTS - 1);
+        const rightX = W - 3;
+
+        // 右对齐：最新采样固定在最右侧，历史曲线随时间向左滚动（任务管理器经典逻辑）
+        let coords = pts.map((p, i) => {
+          const offsetFromEnd = pts.length - 1 - i;
+          const x = Math.max(0, rightX - offsetFromEnd * stepX);
+          const y = PAD_TOP + usableH * (1 - Math.max(0, Math.min(100, p.pct)) / 100);
+          return { x, y };
+        });
+
+        // 仅有 1 个点时，向右延伸一小段基线避免图形空洞
+        if (coords.length === 1) {
+          coords = [{ x: Math.max(0, rightX - 16), y: coords[0].y }, coords[0]];
+        }
+
+        const linePts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+        const firstX = coords[0].x.toFixed(1);
+        const last = coords[coords.length - 1];
+        const areaPts = `${firstX},${H} ${linePts} ${last.x.toFixed(1)},${H}`;
+        const lastTopPct = ((last.y / H) * 100).toFixed(2);
+
+        return {
+          lastTopPct,
+          svg:
+            `<svg class="cc-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+              '<defs>' +
+                `<linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">` +
+                  `<stop offset="0%" stop-color="${palette.fill}" stop-opacity="${isLight ? '0.26' : '0.32'}"/>` +
+                  `<stop offset="100%" stop-color="${palette.fill}" stop-opacity="0.02"/>` +
+                '</linearGradient>' +
+              '</defs>' +
+              gridLines +
+              `<polygon points="${areaPts}" fill="url(#${gradId})"/>` +
+              `<polyline points="${linePts}" fill="none" stroke="${palette.stroke}" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` +
+            '</svg>',
+        };
+      }
 
       const mainView = document.getElementById('mainView');
       const topbarActions = document.querySelector('.topbar-actions');
@@ -5727,23 +5957,25 @@
               hw.key !== 'CPU' ? `<span>${esc(hw.vram)}</span>` : '',
             ].filter(Boolean);
 
+            const isLight = document.body.classList.contains('cc-light');
             const gaugesHtml = rt.meters.length
               ? `<div class="cc-gauges${rt.meters.length === 1 ? ' single' : ''}">` +
                 rt.meters
-                  .map((m) => {
-                    const fillCls =
-                      m.tone === 'danger' || m.pct >= 90
-                        ? ' danger'
-                        : m.tone === 'warn' || m.pct >= 75
-                        ? ' warn'
-                        : m.lbl.startsWith('GPU')
-                        ? ' ok'
-                        : '';
+                  .map((m, mIdx) => {
+                    const mType = metricTypeOf(m.lbl);
+                    const series = recordMetricPoint(rt.shortId, mType, m.pct, false);
+                    const palette = getChartPalette(mType, m.pct, m.tone, isLight);
+                    const gradId = `ccg_${rt.idx}_${mIdx}_${mType}`;
+                    const chart = buildTaskMgrChartSvg(series, palette, gradId, isLight);
+                    const peak = series.length ? Math.round(Math.max(...series.map((p) => p.pct))) : Math.round(m.pct);
+                    const spanMs = series.length >= 2 ? series[series.length - 1].t - series[0].t : 0;
+                    const spanStr = formatSpanDuration(spanMs);
                     return (
                       `<div class="cc-gauge" title="${esc(m.title)}">` +
-                        `<div class="cc-gauge-top"><span class="cc-gauge-lbl">${esc(m.lbl)}</span><span class="cc-gauge-pct">${Math.round(m.pct)}%</span></div>` +
-                        `<div class="cc-gauge-val">${esc(m.used)}${m.total ? `<span class="denom"> / ${esc(m.total)}</span>` : ''}</div>` +
-                        `<div class="cc-bar"><div class="cc-bar-fill${fillCls}" style="width:${Math.min(100, Math.max(2, m.pct))}%"></div></div>` +
+                        `<div class="cc-gauge-top"><span class="cc-gauge-lbl"><span class="cc-gauge-dot" style="background:${palette.stroke}"></span>${esc(m.lbl)}</span><span class="cc-gauge-pct">${Math.round(m.pct)}%</span></div>` +
+                        `<div class="cc-gauge-val-row"><span class="cc-gauge-val">${esc(m.used)}${m.total ? `<span class="denom"> / ${esc(m.total)}</span>` : ''}</span><span class="cc-gauge-peak">峰值 ${peak}%</span></div>` +
+                        `<div class="cc-chart-well">${chart.svg}<span class="cc-chart-head" style="top:${chart.lastTopPct}%;--dot-c:${palette.stroke}"></span><span class="cc-chart-scale">100%</span></div>` +
+                        `<div class="cc-chart-foot"><span>${series.length}/${HIST_MAX_POINTS} 点</span><span>${esc(spanStr)}</span></div>` +
                       '</div>'
                     );
                   })
@@ -6053,6 +6285,40 @@
       if (queueActionBtn) {
         mo.observe(queueActionBtn, { childList: true, characterData: true, subtree: true });
       }
+
+      // 持续采样定时器：每 10 秒推进曲线滚动，每 20 秒静默拉一次实时资源数据（仅面板可见且有活跃实例时运行）
+      let telemetryTickCount = 0;
+      setInterval(() => {
+        if (document.visibilityState === 'hidden') return;
+        if (!document.body.classList.contains('console-mode') || !document.body.classList.contains('cc-authed')) return;
+        const rts = parseRuntimes();
+        if (!rts.length) return;
+
+        rts.forEach((rt) => {
+          rt.meters.forEach((m) => {
+            recordMetricPoint(rt.shortId, metricTypeOf(m.lbl), m.pct, true);
+          });
+        });
+        renderInstances();
+
+        telemetryTickCount += 1;
+        if (telemetryTickCount % 2 === 0 && !telemetryFetchBusy) {
+          telemetryFetchBusy = true;
+          const fetcher =
+            window.sidecar && typeof window.sidecar.fetch === 'function'
+              ? (p, opts) => window.sidecar.fetch(p, opts)
+              : (p, opts) => fetch(p, opts);
+          fetcher('/api/overview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ manual: false }),
+          })
+            .catch(() => {})
+            .finally(() => {
+              telemetryFetchBusy = false;
+            });
+        }
+      }, 10_000);
 
       applyViewMode(viewMode);
     })();
