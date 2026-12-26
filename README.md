@@ -147,6 +147,9 @@ npm run install:codex
 
 完整版本记录见 [CHANGELOG.md](CHANGELOG.md)。
 
+### v1.5.1
+- **补齐 Windows ↔ WSL 双向 4 目录完整识别与合并**：WSL 与 Windows 原生端设置页均完整展示 2×2 共 4 个目录位置（Antigravity / Codex 各自本机与 WSL 版），Windows 端仅探测已运行中的 WSL（不唤醒已关机子系统）并支持 `\\wsl.localhost\...` 双向路径识别。
+
 ### v1.5.0
 - **云服务器控制台 UI + 任务管理器曲线 + 单列算力排序**：新增 `[控制台 | 原版]` 一键切换、60 点滚动折线监控图、两段式防误删、按算力降序的单列滚动规格卡与实测/参考 CU 费率续航估算。
 - **Antigravity + Codex 双端原生插件 & 独立桌面小窗**：支持脱离 Antigravity / WSL 独立运行，新增 `npm run install:codex` 与 `colab_panel_open` 一键弹出 440×860 控制台小窗；内置官方 `google-colab` MCP 自动鉴权桥。

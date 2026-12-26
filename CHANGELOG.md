@@ -2,6 +2,13 @@
 
 All notable changes to `agy-colab-panel` are documented in this file.
 
+## [1.5.1] - 2026-12-27
+
+### Added & Fixed
+- **补齐 Windows 与 WSL 双向 4 目录完整识别与合并**：
+  - 设置页「共享数据目录与多端合并」在 WSL 端与 Windows 原生端均完整展示 2×2 共 4 个标准槽位（`Windows Antigravity`、`Windows Codex/通用`、`WSL Antigravity`、`WSL Codex/通用`），不再隐藏空目录槽位，并保留每个位置的真实角色名称。
+  - Windows 原生端通过 `wsl.exe -l --running -q` 仅探测已运行中的 WSL 发行版（`\\wsl.localhost\...`），兼顾毫秒级识别与不误唤醒已关机子系统；支持双向识别与转换 `\\wsl.localhost\...` 路径。
+
 ## [1.5.0] - 2026-12-26
 
 ### Added
