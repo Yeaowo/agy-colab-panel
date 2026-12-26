@@ -5227,6 +5227,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 6px;
       padding: 5px 9px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-family: var(--cc-mono);
@@ -5238,7 +5239,29 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      min-width: 0;
     }
+    .cc-term-box.idle .cc-term-hdr .status {
+      color: #94a3b8;
+    }
+    .cc-term-hdr-r {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+    .cc-term-close {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: #64748b;
+      font-family: inherit;
+      font-size: 12px;
+      line-height: 1;
+      padding: 0 2px;
+      cursor: pointer;
+    }
+    .cc-term-close:hover { color: #e2e8f0; }
     .cc-term-logs {
       padding: 7px 9px;
       max-height: 112px;
@@ -5247,9 +5270,15 @@
       font-size: 10px;
       line-height: 1.5;
       color: #cbd5e1;
-      white-space: pre-wrap;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .cc-term-line {
       word-break: break-all;
     }
+    .cc-term-line.error { color: #fca5a5; }
+    .cc-term-line.ok { color: #6ee7b7; }
 
     /* ==================== 4. 底部 1 行终端风系统状态栏 ==================== */
     .cc-statusbar {
@@ -5678,6 +5707,7 @@
       const specSelect = document.getElementById('specSelect');
       const intervalInput = document.getElementById('intervalInput');
       const queueActionBtn = document.getElementById('queueActionBtn');
+      const queueBadgePill = document.getElementById('queueBadgePill');
       const queueStatusBox = document.getElementById('queueStatusBox');
       const queueStatusText = document.getElementById('queueStatusText');
       const queueAttemptsText = document.getElementById('queueAttemptsText');
@@ -5770,7 +5800,10 @@
             '<div class="cc-term-box" id="ccTermBox" hidden>' +
               '<div class="cc-term-hdr">' +
                 '<span class="status" id="ccTermStatus">排队中...</span>' +
-                '<span id="ccTermAttempts">#0</span>' +
+                '<span class="cc-term-hdr-r">' +
+                  '<span id="ccTermAttempts">#0</span>' +
+                  '<button type="button" class="cc-term-close" id="ccTermClose" title="收起最近记录" hidden>×</button>' +
+                '</span>' +
               '</div>' +
               '<div class="cc-term-logs" id="ccTermLogs"></div>' +
             '</div>' +
@@ -5826,7 +5859,10 @@
       const ccTermBox = document.getElementById('ccTermBox');
       const ccTermStatus = document.getElementById('ccTermStatus');
       const ccTermAttempts = document.getElementById('ccTermAttempts');
+      const ccTermClose = document.getElementById('ccTermClose');
       const ccTermLogs = document.getElementById('ccTermLogs');
+      let dismissedLogSig = '';
+      let lastObservedLogSig = '';
       const ccSbKeepAlive = document.getElementById('ccSbKeepAlive');
       const ccSbKeepAliveTxt = document.getElementById('ccSbKeepAliveTxt');
       const ccSbProxy = document.getElementById('ccSbProxy');
@@ -6254,9 +6290,11 @@
       }
 
       function renderDeploySection(hasRuntimes) {
+        // 严格依据原生操作按钮是否处于「停止排队 / btn-danger」判断排队运行态；
+        // 原生 #queueStatusBox 在停止后仍会保留历史日志，绝不能据此误判为仍在排队。
         const isQueuing = Boolean(
-          (queueStatusBox && !queueStatusBox.hidden) ||
-          /停止/.test(queueActionBtn?.textContent || '')
+          /停止/.test(queueActionBtn?.textContent || '') ||
+          queueActionBtn?.classList.contains('btn-danger')
         );
         const collapsed = hasRuntimes && !isQueuing && !deployExpandedManual;
         ccDeployCard.classList.toggle('collapsed', collapsed);
@@ -6265,7 +6303,10 @@
         ccDeployTitle.textContent = hasRuntimes ? '+ 部署 / 抢占新实例' : '部署 / 抢占算力实例';
         ccDeployTarget.textContent = active ? `· ${active.name}` : '';
         ccDeployHdrRight.classList.toggle('queuing', isQueuing);
-        ccDeployStatusBadge.textContent = isQueuing ? `排队 ${queueAttemptsText?.textContent || ''}` : '空闲';
+        const nativeBadge = queueBadgePill?.textContent?.trim() || '';
+        ccDeployStatusBadge.textContent = isQueuing
+          ? `排队 ${queueAttemptsText?.textContent || ''}`
+          : (nativeBadge && !nativeBadge.startsWith('排队') ? nativeBadge : '空闲');
         ccDeployToggleTxt.textContent = hasRuntimes && !isQueuing ? (collapsed ? '展开 ▾' : '收起 ▴') : '';
 
         // 解析原生 #specSelect 选项，按「可用优先 → 硬件算力从高到低」排序
@@ -6364,13 +6405,41 @@
         ccLaunchCta.classList.toggle('stop', isQueuing);
         ccLaunchCta.textContent = isQueuing ? '停止排队' : '启动抢算力';
 
-        // 终端日志区
-        if (isQueuing) {
+        // 终端日志区：排队中常驻；停止后若仍有最近日志则以静默记录态展示并允许一键关闭
+        const logNodes = Array.from(queueLogsBox?.querySelectorAll('.log-line') || []);
+        const logEntries = logNodes.length
+          ? logNodes.map((n) => ({
+              text: n.textContent?.trim() || '',
+              level: n.getAttribute('data-level') || 'info',
+            })).filter((x) => x.text)
+          : (queueLogsBox?.textContent?.trim()
+              ? [{ text: queueLogsBox.textContent.trim(), level: 'info' }]
+              : []);
+        const logSig = logEntries.map((x) => x.text).join('\n');
+        if (isQueuing && logSig !== lastObservedLogSig) {
+          dismissedLogSig = '';
+        }
+        lastObservedLogSig = logSig;
+        const showRecentLogs = !isQueuing && logEntries.length > 0 && dismissedLogSig !== logSig;
+
+        if (isQueuing || showRecentLogs) {
           ccTermBox.hidden = false;
-          ccTermStatus.textContent = queueStatusText?.textContent?.trim() || '正在排队...';
+          ccTermBox.classList.toggle('idle', !isQueuing);
+          ccTermClose.hidden = isQueuing;
+          const rawStatus = queueStatusText?.textContent?.trim() || '';
+          ccTermStatus.textContent = isQueuing
+            ? (rawStatus || '正在排队...')
+            : (nativeBadge === '已抢到' ? '最近记录 · 已抢到' : '最近记录 · 已停止');
           ccTermAttempts.textContent = queueAttemptsText?.textContent?.trim() || '#0';
-          ccTermLogs.textContent = queueLogsBox?.textContent?.trim() || '等待轮询日志...';
-          ccTermLogs.scrollTop = ccTermLogs.scrollHeight;
+          ccTermLogs.innerHTML = logEntries.length
+            ? logEntries
+                .map((entry) => {
+                  const cls = entry.level === 'error' ? ' error' : entry.level === 'ok' ? ' ok' : '';
+                  return `<div class="cc-term-line${cls}">${esc(entry.text)}</div>`;
+                })
+                .join('')
+            : '<div class="cc-term-line">等待轮询日志...</div>';
+          ccTermLogs.scrollTop = 0;
         } else {
           ccTermBox.hidden = true;
         }
@@ -6541,6 +6610,11 @@
         queueActionBtn?.click();
       });
 
+      ccTermClose.addEventListener('click', () => {
+        dismissedLogSig = lastObservedLogSig;
+        scheduleSync();
+      });
+
       ccSbKeepAlive.addEventListener('click', () => {
         keepAliveSwitch?.click();
       });
@@ -6559,14 +6633,14 @@
 
       // 监听原生 DOM 更新，保持实时同步
       const mo = new MutationObserver(() => scheduleSync());
-      [accountsCardList, runtimesList, specSelect, queueLogsBox, queueStatusText, queueAttemptsText, proxyModeTag, updateStatusTag].forEach((n) => {
+      [accountsCardList, runtimesList, specSelect, queueLogsBox, queueStatusText, queueAttemptsText, queueBadgePill, proxyModeTag, updateStatusTag].forEach((n) => {
         if (n) mo.observe(n, { childList: true, subtree: true, characterData: true, attributes: true });
       });
       [accountsSection, addAccountDrawer, queueStatusBox, keepAliveSwitch].forEach((n) => {
         if (n) mo.observe(n, { attributes: true, attributeFilter: ['hidden', 'aria-checked', 'disabled'] });
       });
       if (queueActionBtn) {
-        mo.observe(queueActionBtn, { childList: true, characterData: true, subtree: true });
+        mo.observe(queueActionBtn, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
       }
 
       // 持续采样定时器：每 10 秒推进曲线滚动，每 20 秒静默拉一次实时资源数据（仅面板可见且有活跃实例时运行）
