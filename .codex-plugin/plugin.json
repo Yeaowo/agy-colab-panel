@@ -1,6 +1,6 @@
 {
   "name": "agy-colab-panel",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Google Colab 算力面板（Antigravity + Codex 双端通用）：多账号 OAuth 2.0、精确剩余 CU 余额、RAM/GPU 任务管理器实时曲线、4 分钟后台防掉线保活、排队抢 GPU、内置官方 google-colab MCP 执行代码，并支持一键弹出独立桌面小窗控制台。",
   "author": {
     "name": "Yeaowo"

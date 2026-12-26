@@ -17,7 +17,7 @@ function readPluginVersion() {
       return raw.version.trim();
     }
   } catch {}
-  return '1.4.1';
+  return '1.5.0';
 }
 
 const SERVER_VERSION = readPluginVersion();

@@ -2,6 +2,27 @@
 
 All notable changes to `agy-colab-panel` are documented in this file.
 
+## [1.5.0] - 2026-12-26
+
+### Added
+- **Vercel / Linear 风云服务器控制台视图 + `[控制台 | 原版]` 一键切换**：
+  - 保留官方原版界面 100% 无损回退能力，自动实时监听宿主 `--background` 同步深色/浅色主题。
+  - 新增 **任务管理器风格持续监控曲线**（RAM / GPU 显存 / 磁盘 60 点滚动面积折线图、峰值、持续时长与 `localStorage` 持久化），释放实例增加两段式防误删确认。
+  - 抢算力规格升级为 **单列可滚动硬件卡片**，按硬件算力严格降序（`H100 → RTX PRO 6000 (G4) → A100 → TPU v6e → L4 → TPU v5e → T4 → CPU`）；自动记录本机**实测 `CU/h`**（绿字高亮），未实测规格展示动态计费参考区间及当前账号**预计可运行时长**。
+- **Antigravity + OpenAI Codex 双端原生插件支持**：
+  - 新增零依赖独立本地 HTTP 宿主层（`sidecars/colab/host-runtime.mjs`、`ui-proxy.mjs`）与 Codex 原生清单（`.codex-plugin/plugin.json`、`.mcp.json`）及一键安装脚本 `npm run install:codex`。
+  - `mcp-server.mjs` 支持脱离 Antigravity / WSL 自动拉起独立常驻守护进程（含 4 分钟后台保活），并新增 **`colab_panel_open`** 工具，一键弹出 440×860 无地址栏桌面独立控制台小窗。
+- **内置官方 Google Colab MCP 自动鉴权桥（`google-colab`）**：
+  - 新增 `sidecars/colab/google-colab-mcp.mjs`，自动复用面板 OAuth Token 与免 TUN 代理桥接 `https://colaboratory.googleapis.com/mcp`，开箱支持 `execute_code`、`create_session`、`list_runtimes` 等官方工具。
+- **多端共享数据目录与一键智能合并**：
+  - 新增 `sidecars/colab/storage.mjs`，实现「本机运行时隔离（`bridge.json` / `storage.json`）+ 共享账号配置目录（`accounts.json` / `config.json` / `token.json`）」双层架构。
+  - 设置页新增「共享数据目录与多端合并」卡片：自动扫描本机 Antigravity、通用/Codex 与 WSL 对应的 Windows 用户目录（零用户名硬编码、WSL 自动转换 Windows 路径），支持热切换防覆盖与按邮箱无损去重智能合并（合并前自动备份 `accounts.backup-*.json`）。
+
+### Changed & Fixed
+- 修复停止排队后因历史日志框仍可见导致按钮卡在「停止排队」与规格卡片锁死的问题，优化终端日志逐行排版并提供静默最近记录关闭按钮。
+- 修正浅色模式下 `html` 画布背景与全屏高度，修复窄侧边栏（360px）标题截断、曲线端点偏移与 Windows 并发写/软链写入稳定性。
+- 更新 `plugin.json` 仓库地址与 Release 打包脚本（补齐 `scripts/install-codex.mjs`），新增「一句话让 AI 自动安装」文档说明；单元测试扩展至 32 项全部通过。
+
 ## [1.4.1] - 2026-12-15
 
 ### Changed & Fixed
