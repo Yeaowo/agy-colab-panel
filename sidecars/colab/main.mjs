@@ -5,7 +5,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SidecarApp } from 'sidecar_sdk';
+import { createSidecarHost } from './host-runtime.mjs';
 import {
   createAccountStore,
   decodeJwtEmail,
@@ -39,9 +39,33 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 
-const DATA_DIR =
-  process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR ||
-  path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel');
+function resolveDataDir() {
+  if (process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) {
+    return process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
+  }
+  if (process.env.AGY_COLAB_DATA_DIR) {
+    return process.env.AGY_COLAB_DATA_DIR;
+  }
+  const antigravitySidecarDir = path.join(
+    os.homedir(),
+    '.gemini',
+    'antigravity',
+    'sidecar_data',
+    'agy-colab-panel',
+    'colab',
+    'data'
+  );
+  if (
+    fs.existsSync(path.join(antigravitySidecarDir, 'accounts.json')) ||
+    fs.existsSync(path.join(antigravitySidecarDir, 'token.json')) ||
+    fs.existsSync(path.join(antigravitySidecarDir, 'config.json'))
+  ) {
+    return antigravitySidecarDir;
+  }
+  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel');
+}
+
+const DATA_DIR = resolveDataDir();
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -2272,7 +2296,10 @@ function refreshShortcutInspectBackground() {
   return shortcutInspectInFlight;
 }
 
+let HOST_MODE = 'antigravity';
+
 function ensureOverviewState() {
+  if (HOST_MODE === 'standalone') return;
   if (overviewEmbedEnabled && !stopNativeOverview) {
     stopNativeOverview = startNativeOverviewIntegration(apiHandlers);
   }
@@ -2347,7 +2374,9 @@ const ALLOWED_EXTERNAL_HOSTS = new Set([
 ]);
 
 const updater = createPluginUpdater({ pluginRoot: PLUGIN_ROOT, dataDir: DATA_DIR, fetcher: proxyFetch });
-const app = new SidecarApp();
+const hostRuntime = await createSidecarHost();
+const app = hostRuntime.app;
+HOST_MODE = hostRuntime.mode;
 
 app.page('/', () => fs.readFileSync(INDEX_HTML_PATH, 'utf8'));
 
@@ -2611,6 +2640,8 @@ app.run().then((server) => {
         url: `http://127.0.0.1:${actualPort}`,
         token: process.env.ANTIGRAVITY_SIDECAR_UI_TOKEN || '',
         pid: process.pid,
+        mode: HOST_MODE,
+        dataDir: DATA_DIR,
         updatedAt: new Date().toISOString(),
       });
       logSidecar('info', 'bridge', `AI control bridge ready on http://127.0.0.1:${actualPort} (${BRIDGE_PATH})`);

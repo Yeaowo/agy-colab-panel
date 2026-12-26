@@ -14,6 +14,8 @@ const dryRun = args.has('--dry-run');
 const INCLUDE_TOP_LEVEL = [
   'plugin.json',
   'mcp_config.json',
+  '.codex-plugin',
+  '.mcp.json',
   'LICENSE',
   'README.md',
   'CHANGELOG.md',

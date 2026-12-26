@@ -10,6 +10,7 @@ description: Control the Colab 算力面板 (agy-colab-panel) GPU sniper queue, 
 ## 可用工具（MCP Server: `agy-colab-panel-sniper`）
 
 - **`colab_panel_overview`**：查询所有已连接账号摘要、订阅等级、精确剩余 CU 余额、活跃实例（含 GPU/RAM/空闲时长）、可用规格、后台保活统计以及抢算力实时进度（支持可选 `account` 参数）。
+- **`colab_panel_open`**：确保后台服务已运行（在 Codex 或独立环境下自动拉起独立后台守护进程），并在本机弹出无地址栏的桌面独立小窗控制台页面。
 - **`colab_accounts_switch`**：列出所有已配置 Colab 账号的实时余额摘要，或通过 `account`（邮箱或自定义别名）切换当前激活账号。
 - **`colab_panel_specs`**：列出当前或指定账号可申请的 GPU / TPU / CPU 规格（支持可选 `account` 参数）。
 - **`colab_sniper_start`**：启动后台排队抢算力（如 `accelerator: "A100"`, `shape: "HIGHMEM"`, `interval: 30`，支持可选 `account` 绑定目标账号）。启动后右侧面板会实时同步显示排队进度，抢到后自动停止。

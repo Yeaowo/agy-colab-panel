@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "agy-colab-panel-sniper": {
+      "command": "node",
+      "args": [
+        "./sidecars/colab/mcp-server.mjs"
+      ],
+      "cwd": ".",
+      "startup_timeout_sec": 30
+    },
+    "google-colab": {
+      "command": "node",
+      "args": [
+        "./sidecars/colab/google-colab-mcp.mjs"
+      ],
+      "cwd": ".",
+      "startup_timeout_sec": 30
+    }
+  }
+}

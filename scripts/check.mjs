@@ -46,6 +46,8 @@ const rootPkg = readJson('package.json');
 const sidecarPkg = readJson('sidecars/colab/package.json');
 const sidecarManifest = readJson('sidecars/colab/sidecar.json');
 const mcpConfig = readJson('mcp_config.json');
+const codexPluginManifest = readJson('.codex-plugin/plugin.json');
+const codexMcpConfig = readJson('.mcp.json');
 
 if (pluginManifest) {
   assert(pluginManifest.name === 'agy-colab-panel', `plugin.json name must be "agy-colab-panel", got "${pluginManifest.name}"`);
@@ -84,6 +86,22 @@ if (sidecarManifest) {
 if (mcpConfig) {
   const srv = mcpConfig?.mcpServers?.['agy-colab-panel-sniper'];
   assert(Boolean(srv && srv.command === 'node'), 'mcp_config.json must define mcpServers.agy-colab-panel-sniper');
+}
+
+if (pluginManifest && codexPluginManifest) {
+  assert(
+    codexPluginManifest.name === pluginManifest.name,
+    `Codex manifest name mismatch: ${codexPluginManifest.name} !== ${pluginManifest.name}`
+  );
+  assert(
+    codexPluginManifest.version === pluginManifest.version,
+    `Version mismatch: .codex-plugin/plugin.json (${codexPluginManifest.version}) !== plugin.json (${pluginManifest.version})`
+  );
+}
+
+if (codexMcpConfig) {
+  assert(Boolean(codexMcpConfig?.mcpServers?.['agy-colab-panel-sniper']), '.mcp.json must define agy-colab-panel-sniper');
+  assert(Boolean(codexMcpConfig?.mcpServers?.['google-colab']), '.mcp.json must define google-colab');
 }
 
 // 2. Skill frontmatter check

@@ -1,0 +1,42 @@
+{
+  "name": "agy-colab-panel",
+  "version": "1.4.1",
+  "description": "Google Colab 算力面板（Antigravity + Codex 双端通用）：多账号 OAuth 2.0、精确剩余 CU 余额、RAM/GPU 任务管理器实时曲线、4 分钟后台防掉线保活、排队抢 GPU、内置官方 google-colab MCP 执行代码，并支持一键弹出独立桌面小窗控制台。",
+  "author": {
+    "name": "Yeaowo"
+  },
+  "homepage": "https://github.com/Yeaowo/agy-colab-panel",
+  "repository": "https://github.com/Yeaowo/agy-colab-panel",
+  "license": "MIT",
+  "keywords": [
+    "colab",
+    "google-colab",
+    "gpu",
+    "tpu",
+    "sniper",
+    "keepalive",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Colab 算力面板",
+    "shortDescription": "管理多账号 Google Colab GPU/TPU、抢算力、保活与远程执行代码",
+    "longDescription": "在 Codex 中直接查看多账号 Google Colab 精确 CU 余额、排队抢稀缺 GPU/TPU、4 分钟后台保活、远程运行 Python 代码，并可一键弹出无地址栏的云服务器风独立控制台小窗。",
+    "developerName": "Yeaowo",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/Yeaowo/agy-colab-panel",
+    "composerIcon": "./assets/logo.svg",
+    "logo": "./assets/logo.svg",
+    "defaultPrompt": [
+      "帮我查看所有 Colab 账号的剩余 CU 余额和活跃实例",
+      "打开 Colab 算力控制台独立小窗面板",
+      "帮我排队抢一台 G4 或 A100 高内存实例"
+    ]
+  }
+}
