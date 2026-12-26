@@ -13,6 +13,7 @@ const dryRun = args.has('--dry-run');
 
 const INCLUDE_TOP_LEVEL = [
   'plugin.json',
+  'package.json',
   'mcp_config.json',
   '.codex-plugin',
   '.mcp.json',
@@ -22,6 +23,7 @@ const INCLUDE_TOP_LEVEL = [
   'assets',
   'sidecars',
   'skills',
+  'scripts/install-codex.mjs',
 ];
 
 const EXCLUDE_BASENAMES = new Set([

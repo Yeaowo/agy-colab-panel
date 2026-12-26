@@ -2,6 +2,25 @@
 
 > 本仓库基于上游 [cyscjl/agy-colab-panel](https://github.com/cyscjl/agy-colab-panel) 深度增强，保持零外部依赖与 100% 向下兼容，同时补齐 **云服务器专业控制台 UI**、**Codex 原生独立运行**、**官方 Colab MCP 自动鉴权桥** 与 **多端共享数据目录/一键智能合并**。
 
+## ⚡ 一句话让 AI 自动安装（最简单，推荐）
+
+不需要手动敲命令——直接把下面这段话**复制发给 Antigravity 或 Codex**，AI 会自动识别你的系统与客户端并帮你装好：
+
+```text
+请帮我安装（或更新到）Colab 算力面板增强版：https://github.com/Yeaowo/agy-colab-panel.git
+
+请按我当前环境自动完成以下步骤：
+1. 自动识别我当前使用的客户端（Antigravity 和/或 OpenAI Codex）以及操作系统（Windows / macOS / Linux / WSL），确认 Node.js >= 20。
+2. 安装或更新仓库到插件目录（Antigravity 默认为 ~/.gemini/config/plugins/agy-colab-panel，Windows 为 %USERPROFILE%\.gemini\config\plugins\agy-colab-panel）：
+   - 若目录不存在，直接 git clone https://github.com/Yeaowo/agy-colab-panel.git 到该目录；
+   - 若目录已存在（例如之前装过原版），务必保留里面的 client_secret.json 和已有账号数据，不要清空，安全更新到 Yeaowo/agy-colab-panel 最新 main 分支。
+3. 如果我本机安装了 OpenAI Codex（或当前就在 Codex 中），在插件目录下运行 `npm run install:codex` 一键注册 Codex 原生插件（自动配置 MCP 与 Skill；如同时使用 WSL 版 Antigravity，优先将共享数据目录统一到 Windows 端并在设置中保留已有账号不覆盖）。
+4. 运行 `node scripts/check.mjs` 校验插件文件与清单完整无误。
+5. 全部完成后告诉我需要重启哪个客户端生效；如果检测到我还没配置 client_secret.json，请按仓库 README 的「首次 OAuth 凭证配置」一步步引导我完成。
+```
+
+---
+
 ## 本仓库相比上游原版有哪些不一样？
 
 | 维度 | 上游原版 (`cyscjl/agy-colab-panel`) | 本仓库增强版 (`Yeaowo/agy-colab-panel`) |
@@ -61,10 +80,11 @@
 ## 安装方式
 
 ### 方式一：下载 Release 压缩包（最简单）
-前往 <a href="https://github.com/cyscjl/agy-colab-panel/releases/latest" target="_blank" rel="noopener noreferrer">Releases 页面</a> 下载 `agy-colab-panel.zip`，解压后将里面的 `agy-colab-panel` 文件夹复制到：
+前往 <a href="https://github.com/Yeaowo/agy-colab-panel/releases/latest" target="_blank" rel="noopener noreferrer">Releases 页面</a> 下载 `agy-colab-panel.zip`，解压后将文件夹复制到：
 ```text
 %USERPROFILE%\.gemini\config\plugins\agy-colab-panel
 ```
+> 若给 Codex 使用，解压后在目录内再运行一次 `node scripts/install-codex.mjs` 即可完成原生插件注册。
 
 ### 方式二：Git 克隆（Antigravity）
 在 PowerShell 中执行：
