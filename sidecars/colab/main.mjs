@@ -33,45 +33,34 @@ import {
 } from './proxy.mjs';
 import { resolveLiveRuntimeRate } from './pricing.mjs';
 import { DEFAULT_VERIFY_URL, detectLocalProxies } from './proxy-detect.mjs';
+import {
+  discoverStorageLocations,
+  mergeStorageSources,
+  resolveLocalDataDir,
+  resolveStorageState,
+  saveSharedStorageDir,
+  toWindowsDisplayPath,
+} from './storage.mjs';
 import { createPluginUpdater } from './updater.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INDEX_HTML_PATH = path.join(__dirname, 'index.html');
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
 
-function resolveDataDir() {
-  if (process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR) {
-    return process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR;
-  }
-  if (process.env.AGY_COLAB_DATA_DIR) {
-    return process.env.AGY_COLAB_DATA_DIR;
-  }
-  const antigravitySidecarDir = path.join(
-    os.homedir(),
-    '.gemini',
-    'antigravity',
-    'sidecar_data',
-    'agy-colab-panel',
-    'colab',
-    'data'
-  );
-  if (
-    fs.existsSync(path.join(antigravitySidecarDir, 'accounts.json')) ||
-    fs.existsSync(path.join(antigravitySidecarDir, 'token.json')) ||
-    fs.existsSync(path.join(antigravitySidecarDir, 'config.json'))
-  ) {
-    return antigravitySidecarDir;
-  }
-  return path.join(os.homedir(), '.gemini', 'antigravity', 'plugin_data', 'agy-colab-panel');
-}
-
-const DATA_DIR = resolveDataDir();
-
+const DATA_DIR = resolveLocalDataDir();
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
-const CONFIG_PATH = path.join(DATA_DIR, 'config.json');
-const TOKEN_PATH = path.join(DATA_DIR, 'token.json');
-const ACCOUNTS_PATH = path.join(DATA_DIR, 'accounts.json');
+let storageState = resolveStorageState({ localDataDir: DATA_DIR });
+let sharedDataDir = storageState.shared_data_dir || DATA_DIR;
+try {
+  fs.mkdirSync(sharedDataDir, { recursive: true });
+} catch {
+  sharedDataDir = DATA_DIR;
+}
+
+const getConfigPath = () => path.join(sharedDataDir, 'config.json');
+const getTokenPath = () => path.join(sharedDataDir, 'token.json');
+const getAccountsPath = () => path.join(sharedDataDir, 'accounts.json');
 const BRIDGE_PATH = path.join(DATA_DIR, 'bridge.json');
 const OVERVIEW_PREF_PATH = path.join(DATA_DIR, 'overview-embed.json');
 
@@ -98,8 +87,8 @@ const OAUTH_SCOPE = [
 // ==================== 配置与 Token 持久化 ====================
 
 const accountStore = createAccountStore({
-  accountsPath: ACCOUNTS_PATH,
-  tokenPath: TOKEN_PATH,
+  accountsPath: getAccountsPath,
+  tokenPath: getTokenPath,
   defaultScope: OAUTH_SCOPE,
 });
 
@@ -114,22 +103,23 @@ function parseClientSecretJson(rawObj) {
   };
 }
 
-let configCache = { mtimeMs: -1, value: null };
+let configCache = { path: '', mtimeMs: -1, value: null };
 
-function getConfigMtimeMs() {
+function getConfigMtimeMs(cfgPath = getConfigPath()) {
   try {
-    return fs.statSync(CONFIG_PATH).mtimeMs;
+    return fs.statSync(cfgPath).mtimeMs;
   } catch {
     return -1;
   }
 }
 
 function loadConfig() {
-  const mtime = getConfigMtimeMs();
-  if (configCache.value && mtime >= 0 && mtime === configCache.mtimeMs) {
+  const cfgPath = getConfigPath();
+  const mtime = getConfigMtimeMs(cfgPath);
+  if (configCache.value && configCache.path === cfgPath && mtime >= 0 && mtime === configCache.mtimeMs) {
     return { ...configCache.value };
   }
-  const saved = readJsonSafe(CONFIG_PATH, {}) || {};
+  const saved = readJsonSafe(cfgPath, {}) || {};
   const intervalRaw = Number(saved.interval_sec);
   const cfg = {
     client_id: saved.client_id || '',
@@ -148,6 +138,7 @@ function loadConfig() {
 
   if (!cfg.client_id) {
     const candidates = [
+      path.join(sharedDataDir, 'client_secret.json'),
       path.join(PLUGIN_ROOT, 'client_secret.json'),
       path.join(__dirname, 'client_secret.json'),
       path.join(DATA_DIR, 'client_secret.json'),
@@ -160,12 +151,12 @@ function loadConfig() {
         if (!cfg.quota_project_id && parsed.quota_project_id) {
           cfg.quota_project_id = parsed.quota_project_id;
         }
-        writeJsonSafe(CONFIG_PATH, cfg);
+        writeJsonSafe(cfgPath, cfg);
         break;
       }
     }
   }
-  configCache = { mtimeMs: getConfigMtimeMs(), value: { ...cfg } };
+  configCache = { path: cfgPath, mtimeMs: getConfigMtimeMs(cfgPath), value: { ...cfg } };
   return cfg;
 }
 
@@ -190,8 +181,9 @@ function saveConfig(partial) {
         ? normalizeProxyBypass(String(partial.proxy_bypass || '')) || DEFAULT_PROXY_BYPASS
         : current.proxy_bypass,
   };
-  writeJsonSafe(CONFIG_PATH, next);
-  configCache = { mtimeMs: getConfigMtimeMs(), value: { ...next } };
+  const cfgPath = getConfigPath();
+  writeJsonSafe(cfgPath, next);
+  configCache = { path: cfgPath, mtimeMs: getConfigMtimeMs(cfgPath), value: { ...next } };
   if (current.client_id && next.client_id && current.client_id !== next.client_id) {
     const clearedIds = clearGlobalBoundTokens();
     for (const id of clearedIds) {
@@ -1177,7 +1169,12 @@ function normalizeVariantInput(raw, accelerator) {
 function startBackgroundKeepAliveLoop() {
   let running = false;
   async function tick(reason = 'timer') {
-    if (running || !keepAliveEnabled) return;
+    if (running) return;
+    // 每次保活前实时同步共享 config.json 里的开关，确保多端一处关闭另一处同步生效
+    try {
+      keepAliveEnabled = loadConfig().keep_alive_enabled;
+    } catch {}
+    if (!keepAliveEnabled) return;
     running = true;
     keepAliveStats.runs += 1;
     keepAliveStats.last_run_at = new Date().toISOString();
@@ -2522,6 +2519,74 @@ app.api('/api/proxy/save', async (data = {}) => await apiHandlers['proxy.save'](
 app.api('/api/proxy/detect', async () => await apiHandlers['proxy.detect']());
 app.api('/api/proxy/test', async (data = {}) => await apiHandlers['proxy.test'](data));
 
+function buildStorageStatusPayload() {
+  const st = resolveStorageState({ localDataDir: DATA_DIR });
+  const activeDir = st.shared_data_dir || DATA_DIR;
+  const locations = discoverStorageLocations({
+    localDataDir: DATA_DIR,
+    sharedDataDir: activeDir,
+  });
+  return {
+    ...st,
+    shared_win_path: toWindowsDisplayPath(activeDir),
+    local_win_path: toWindowsDisplayPath(DATA_DIR),
+    locations,
+  };
+}
+
+function reloadSharedStorageState() {
+  storageState = resolveStorageState({ localDataDir: DATA_DIR });
+  sharedDataDir = storageState.shared_data_dir || DATA_DIR;
+  try {
+    fs.mkdirSync(sharedDataDir, { recursive: true });
+  } catch {
+    sharedDataDir = DATA_DIR;
+  }
+  configCache = { path: '', mtimeMs: -1, value: null };
+  accountStore.invalidateCache();
+  accountRuntimeMap.clear();
+  const nextCfg = loadConfig();
+  keepAliveEnabled = nextCfg.keep_alive_enabled;
+  uiPrefs.selected_spec_key = nextCfg.selected_spec_key || '';
+  uiPrefs.interval_sec = nextCfg.interval_sec || 30;
+  notifyStateChanged();
+}
+
+app.api('/api/storage/status', async () => {
+  return { ok: true, storage: buildStorageStatusPayload() };
+});
+
+app.api('/api/storage/save', async (data = {}) => {
+  const res = saveSharedStorageDir({
+    localDataDir: DATA_DIR,
+    currentSharedDir: sharedDataDir,
+    targetDirRaw: data.shared_data_dir ?? '',
+    migrateIfEmpty: data.migrate_if_empty !== false,
+  });
+  if (!res.ok) return res;
+  reloadSharedStorageState();
+  logSidecar('info', 'storage', `shared storage updated (${res.action}) -> ${sharedDataDir}`);
+  return { ok: true, ...res, storage: buildStorageStatusPayload(), sync_version: syncVersion };
+});
+
+app.api('/api/storage/merge', async (data = {}) => {
+  const res = mergeStorageSources({
+    localDataDir: DATA_DIR,
+    targetDirRaw: data.target_dir || sharedDataDir,
+    sourceDirsRaw: Array.isArray(data.source_dirs) ? data.source_dirs : [],
+    setAsShared: data.set_as_shared !== false,
+    defaultScope: OAUTH_SCOPE,
+  });
+  if (!res.ok) return res;
+  reloadSharedStorageState();
+  logSidecar(
+    'info',
+    'storage',
+    `merged ${res.source_count} source(s) into ${res.target_dir} (total=${res.total_accounts}, added=${res.added_accounts})`
+  );
+  return { ok: true, ...res, storage: buildStorageStatusPayload(), sync_version: syncVersion };
+});
+
 app.api('/api/update/check', async (data = {}) => {
   return await updater.checkForUpdates({ manual: Boolean(data?.manual) });
 });
@@ -2642,6 +2707,7 @@ app.run().then((server) => {
         pid: process.pid,
         mode: HOST_MODE,
         dataDir: DATA_DIR,
+        sharedDataDir,
         updatedAt: new Date().toISOString(),
       });
       logSidecar('info', 'bridge', `AI control bridge ready on http://127.0.0.1:${actualPort} (${BRIDGE_PATH})`);

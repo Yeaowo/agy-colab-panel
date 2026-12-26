@@ -13,26 +13,54 @@ export function readJsonSafe(filePath, fallback = null) {
   }
 }
 
+function sleepSyncMs(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {}
+}
+
+function resolveWriteTarget(filePath) {
+  try {
+    if (fs.lstatSync(filePath).isSymbolicLink()) {
+      return fs.realpathSync(filePath);
+    }
+  } catch {}
+  return filePath;
+}
+
 export function writeJsonSafe(filePath, obj) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const targetPath = resolveWriteTarget(filePath);
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
   const payload = JSON.stringify(obj, null, 2);
   const nonce = `${process.pid}.${Date.now()}.${++tmpFileSeq}.${crypto.randomBytes(4).toString('hex')}`;
-  const tmpPath = `${filePath}.${nonce}.tmp`;
+  const tmpPath = `${targetPath}.${nonce}.tmp`;
   try {
     fs.writeFileSync(tmpPath, payload, 'utf8');
-    try {
-      fs.renameSync(tmpPath, filePath);
-    } catch (renameErr) {
-      // Windows 下文件被杀软/索引器短暂占用时 rename 可能报 EPERM/EBUSY/EACCES，降级直接覆盖写
-      if (renameErr && ['EPERM', 'EBUSY', 'EACCES'].includes(renameErr.code)) {
-        fs.writeFileSync(filePath, payload, 'utf8');
-        try {
-          if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-        } catch {}
-      } else {
+    let lastRenameErr = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        fs.renameSync(tmpPath, targetPath);
+        lastRenameErr = null;
+        break;
+      } catch (renameErr) {
+        lastRenameErr = renameErr;
+        if (renameErr && ['EPERM', 'EBUSY', 'EACCES'].includes(renameErr.code)) {
+          if (attempt < 2) {
+            sleepSyncMs(50);
+            continue;
+          }
+          // Windows/9P 下文件被短暂占用时降级直接覆盖写
+          fs.writeFileSync(targetPath, payload, 'utf8');
+          lastRenameErr = null;
+          try {
+            if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+          } catch {}
+          break;
+        }
         throw renameErr;
       }
     }
+    if (lastRenameErr) throw lastRenameErr;
   } catch (err) {
     try {
       if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
@@ -144,9 +172,40 @@ export function resolveAccountFromStore(store, accountHint = null) {
   return null;
 }
 
+export function normalizeAccountsStore(rawStore, defaultScope = '') {
+  const dedup = new Map();
+  const list = Array.isArray(rawStore?.accounts) ? rawStore.accounts : [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const norm = normalizeAccountEntry(defaultScope && !item.scope ? { ...item, scope: defaultScope } : item);
+    dedup.set(norm.id, norm);
+  }
+  const normalized = {
+    version: 1,
+    active_account_id: String(rawStore?.active_account_id || '').trim().toLowerCase(),
+    accounts: [...dedup.values()],
+  };
+  if (normalized.accounts.length === 0) {
+    normalized.active_account_id = '';
+  } else if (!normalized.accounts.some((a) => a.id === normalized.active_account_id)) {
+    const preferred = normalized.accounts.find((a) => hasUsableAccountToken(a)) || normalized.accounts[0];
+    normalized.active_account_id = preferred.id;
+  }
+  return normalized;
+}
+
 export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' }) {
+  const getAccountsPath = typeof accountsPath === 'function' ? accountsPath : () => accountsPath;
+  const getTokenPath = typeof tokenPath === 'function' ? tokenPath : () => tokenPath;
   let cachedStore = null;
+  let cachedPath = '';
   let cachedMtimeMs = -1;
+
+  function invalidateCache() {
+    cachedStore = null;
+    cachedPath = '';
+    cachedMtimeMs = -1;
+  }
 
   function cloneStore(store) {
     return {
@@ -156,23 +215,25 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
     };
   }
 
-  function getAccountsMtimeMs() {
+  function getAccountsMtimeMs(aPath) {
     try {
-      return fs.statSync(accountsPath).mtimeMs;
+      return fs.statSync(aPath).mtimeMs;
     } catch {
       return -1;
     }
   }
 
   function syncLegacyTokenMirror(store) {
+    const tPath = getTokenPath();
+    if (!tPath) return;
     const active = store.accounts.find((a) => a.id === store.active_account_id) || store.accounts[0] || null;
     if (!active || !active.access_token) {
       try {
-        if (fs.existsSync(tokenPath)) fs.unlinkSync(tokenPath);
+        if (fs.existsSync(tPath)) fs.unlinkSync(tPath);
       } catch {}
       return;
     }
-    writeJsonSafe(tokenPath, {
+    writeJsonSafe(tPath, {
       access_token: active.access_token,
       refresh_token: active.refresh_token || '',
       token_type: active.token_type || 'Bearer',
@@ -182,11 +243,13 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
   }
 
   function loadAccountsStore() {
-    const mtime = getAccountsMtimeMs();
-    if (cachedStore && mtime >= 0 && mtime === cachedMtimeMs) {
+    const aPath = getAccountsPath();
+    const tPath = getTokenPath();
+    const mtime = getAccountsMtimeMs(aPath);
+    if (cachedStore && cachedPath === aPath && mtime >= 0 && mtime === cachedMtimeMs) {
       return cloneStore(cachedStore);
     }
-    const raw = readJsonSafe(accountsPath, null);
+    const raw = readJsonSafe(aPath, null);
     let store;
     if (raw && Array.isArray(raw.accounts)) {
       const dedup = new Map();
@@ -202,7 +265,7 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
       };
     } else {
       store = { version: 1, active_account_id: '', accounts: [] };
-      const legacy = readJsonSafe(tokenPath, null);
+      const legacy = tPath ? readJsonSafe(tPath, null) : null;
       if (legacy && legacy.access_token) {
         const email = decodeJwtEmail(legacy.id_token) || '';
         const norm = normalizeAccountEntry({
@@ -217,7 +280,7 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
         });
         store.accounts.push(norm);
         store.active_account_id = norm.id;
-        writeJsonSafe(accountsPath, store);
+        writeJsonSafe(aPath, store);
       }
     }
 
@@ -228,11 +291,13 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
       store.active_account_id = preferred.id;
     }
     cachedStore = cloneStore(store);
-    cachedMtimeMs = getAccountsMtimeMs();
+    cachedPath = aPath;
+    cachedMtimeMs = getAccountsMtimeMs(aPath);
     return store;
   }
 
   function saveAccountsStore(store) {
+    const aPath = getAccountsPath();
     const dedup = new Map();
     for (const item of Array.isArray(store.accounts) ? store.accounts : []) {
       const norm = normalizeAccountEntry(item);
@@ -249,10 +314,11 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
       const preferred = normalized.accounts.find((a) => hasUsableAccountToken(a)) || normalized.accounts[0];
       normalized.active_account_id = preferred.id;
     }
-    writeJsonSafe(accountsPath, normalized);
+    writeJsonSafe(aPath, normalized);
     syncLegacyTokenMirror(normalized);
     cachedStore = cloneStore(normalized);
-    cachedMtimeMs = getAccountsMtimeMs();
+    cachedPath = aPath;
+    cachedMtimeMs = getAccountsMtimeMs(aPath);
     return normalized;
   }
 
@@ -400,6 +466,7 @@ export function createAccountStore({ accountsPath, tokenPath, defaultScope = '' 
   }
 
   return {
+    invalidateCache,
     loadAccountsStore,
     saveAccountsStore,
     resolveAccount,

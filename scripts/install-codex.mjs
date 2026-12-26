@@ -112,13 +112,17 @@ function buildMcpJson(opts, pluginDirForWin) {
 }
 
 function copyPluginFiles(destPluginDir, mcpJsonObj) {
-  fs.rmSync(destPluginDir, { recursive: true, force: true });
+  try {
+    fs.rmSync(destPluginDir, { recursive: true, force: true });
+  } catch {
+    // Windows 下若 Codex 进程正占用缓存目录作为 cwd，降级为原地覆盖更新
+  }
   fs.mkdirSync(destPluginDir, { recursive: true });
   const items = ['.codex-plugin', 'plugin.json', 'assets', 'skills', 'sidecars', 'LICENSE', 'README.md'];
   for (const rel of items) {
     const src = path.join(ROOT, rel);
     if (!fs.existsSync(src)) continue;
-    fs.cpSync(src, path.join(destPluginDir, rel), { recursive: true, filter: shouldCopy });
+    fs.cpSync(src, path.join(destPluginDir, rel), { recursive: true, force: true, filter: shouldCopy });
   }
   fs.writeFileSync(path.join(destPluginDir, '.mcp.json'), `${JSON.stringify(mcpJsonObj, null, 2)}\n`, 'utf8');
 }

@@ -5331,6 +5331,158 @@
     .cc-sb-item.on { color: var(--cc-fg-2); }
     .cc-sb-item.on .cc-sb-dot { background: var(--cc-emerald); }
 
+    /* ==================== 5. 设置页：共享数据目录与多端合并 ==================== */
+    .cc-storage-summary {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 9px;
+      border-radius: 6px;
+      background: var(--cc-well, var(--ag-surface));
+      border: 1px solid var(--cc-border-soft, var(--ag-border));
+      font-family: var(--cc-mono);
+      font-size: 10px;
+      color: var(--cc-fg-2, var(--ag-muted));
+    }
+    .cc-storage-kv {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cc-storage-kv .k {
+      color: var(--cc-muted, var(--ag-muted));
+      flex: none;
+    }
+    .cc-storage-kv .v {
+      color: var(--cc-fg, var(--ag-fg));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .cc-storage-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cc-loc-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 9px;
+      border-radius: 6px;
+      background: var(--cc-well, var(--ag-surface));
+      border: 1px solid var(--cc-border-soft, var(--ag-border));
+    }
+    .cc-loc-item.active {
+      border-color: rgba(52, 211, 153, 0.42);
+    }
+    .cc-loc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cc-loc-check-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1 1 auto;
+      cursor: pointer;
+    }
+    .cc-loc-check-lbl input[type="checkbox"] {
+      accent-color: var(--cc-emerald);
+      flex: none;
+      cursor: pointer;
+    }
+    .cc-loc-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--cc-fg, var(--ag-fg));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-loc-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+    }
+    .cc-loc-tag {
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--cc-border, var(--ag-border));
+      color: var(--cc-muted, var(--ag-muted));
+      white-space: nowrap;
+    }
+    .cc-loc-tag.active {
+      color: var(--cc-emerald-text);
+      background: var(--cc-emerald-bg);
+      border-color: var(--cc-emerald-border);
+    }
+    .cc-loc-path {
+      padding-left: 19px;
+      font-family: var(--cc-mono);
+      font-size: 9.5px;
+      color: var(--cc-muted, var(--ag-muted));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-loc-meta {
+      padding-left: 19px;
+      font-size: 10px;
+      color: var(--cc-fg-2, var(--ag-muted));
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cc-merge-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 7px 8px;
+      border-radius: 6px;
+      background: var(--cc-well, var(--ag-surface));
+      border: 1px dashed var(--cc-border, var(--ag-border));
+    }
+    .cc-merge-bar select {
+      flex: 1 1 140px;
+      min-width: 0;
+      height: 27px;
+      padding: 0 7px;
+      border-radius: 5px;
+      border: 1px solid var(--cc-border, var(--ag-border));
+      background: var(--cc-panel, var(--ag-bg));
+      color: var(--cc-fg, var(--ag-fg));
+      font-family: inherit;
+      font-size: 11px;
+    }
+    .cc-storage-check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--cc-fg-2, var(--ag-muted));
+      cursor: pointer;
+    }
+    .cc-storage-check-row input[type="checkbox"] {
+      accent-color: var(--cc-emerald);
+      cursor: pointer;
+    }
+    .cc-storage-note {
+      font-size: 10px;
+      line-height: 1.45;
+      color: var(--cc-muted, var(--ag-muted));
+    }
+
     /* 窄屏适配 */
     @media (max-width: 390px) {
       body.console-mode .ver-chip { display: none; }
@@ -6676,6 +6828,305 @@
             });
         }
       }, 10_000);
+
+      // ==================== 5. 设置页：共享数据目录与多端合并 ====================
+      const settingsViewEl = document.getElementById('settingsView');
+      const accountsManageCardEl = document.getElementById('accountsManageCard');
+      if (settingsViewEl) {
+        const storageCard = document.createElement('section');
+        storageCard.className = 'surface drawer';
+        storageCard.id = 'ccStorageCard';
+        storageCard.innerHTML =
+          '<div class="row">' +
+            '<div class="row-left">' +
+              '<span class="section-title">共享数据目录与多端合并</span>' +
+              '<span class="count-tag" id="ccStorageModeBadge">本机默认</span>' +
+            '</div>' +
+            '<button type="button" class="btn btn-sm" id="ccStorageScanBtn">重新扫描</button>' +
+          '</div>' +
+          '<div class="cc-storage-summary" id="ccStorageSummary">' +
+            '<div class="cc-storage-kv"><span class="k">共享目录</span><span class="v" id="ccStorageSharedVal">加载中...</span></div>' +
+            '<div class="cc-storage-kv"><span class="k">本机运行</span><span class="v" id="ccStorageLocalVal">加载中...</span></div>' +
+          '</div>' +
+          '<div class="cc-storage-list" id="ccStorageLocList"></div>' +
+          '<div class="cc-merge-bar" id="ccStorageMergeBar" hidden>' +
+            '<select id="ccMergeTargetSelect" title="选择合并后的目标共享目录"></select>' +
+            '<button type="button" class="btn btn-sm btn-primary" id="ccMergeBtn">合并已勾选到目标</button>' +
+          '</div>' +
+          '<div class="field">' +
+            '<label class="field-label" for="ccStorageInput">自定义共享目录（WSL 可直接粘贴 Windows 路径如 C:\\Users\\...）</label>' +
+            '<input class="input" id="ccStorageInput" type="text" placeholder="留空或点击「恢复默认」使用本机目录" autocomplete="off" />' +
+          '</div>' +
+          '<label class="cc-storage-check-row">' +
+            '<input type="checkbox" id="ccStorageMigrateCheck" checked />' +
+            '<span>目标目录为空时自动迁入当前账号与配置（已有账号则直接接管不覆盖）</span>' +
+          '</label>' +
+          '<div class="banner" id="ccStorageFeedback" hidden></div>' +
+          '<div class="row" style="justify-content:space-between;">' +
+            '<button type="button" class="btn btn-sm" id="ccStorageResetBtn">恢复默认</button>' +
+            '<button type="button" class="btn btn-primary" id="ccStorageSaveBtn">保存并热切换</button>' +
+          '</div>' +
+          '<div class="cc-storage-note">* 仅共享账号与配置（accounts/config/token）；bridge.json 始终保留在本机，多端同开不冲突。切勿指向公开 Git 仓库或公开网盘。</div>';
+
+        if (accountsManageCardEl && accountsManageCardEl.parentNode === settingsViewEl) {
+          settingsViewEl.insertBefore(storageCard, accountsManageCardEl.nextSibling);
+        } else {
+          settingsViewEl.appendChild(storageCard);
+        }
+
+        const ccStorageModeBadge = document.getElementById('ccStorageModeBadge');
+        const ccStorageScanBtn = document.getElementById('ccStorageScanBtn');
+        const ccStorageSharedVal = document.getElementById('ccStorageSharedVal');
+        const ccStorageLocalVal = document.getElementById('ccStorageLocalVal');
+        const ccStorageLocList = document.getElementById('ccStorageLocList');
+        const ccStorageMergeBar = document.getElementById('ccStorageMergeBar');
+        const ccMergeTargetSelect = document.getElementById('ccMergeTargetSelect');
+        const ccMergeBtn = document.getElementById('ccMergeBtn');
+        const ccStorageInput = document.getElementById('ccStorageInput');
+        const ccStorageMigrateCheck = document.getElementById('ccStorageMigrateCheck');
+        const ccStorageFeedback = document.getElementById('ccStorageFeedback');
+        const ccStorageResetBtn = document.getElementById('ccStorageResetBtn');
+        const ccStorageSaveBtn = document.getElementById('ccStorageSaveBtn');
+
+        let storageSnapshot = null;
+        let storageBusy = false;
+
+        async function storageApi(apiPath, body = {}) {
+          const fetcher =
+            window.sidecar && typeof window.sidecar.fetch === 'function'
+              ? (p, opts) => window.sidecar.fetch(p, opts)
+              : (p, opts) => fetch(p, opts);
+          const res = await fetcher(apiPath, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const data = res && typeof res.json === 'function' ? await res.json().catch(() => ({})) : res || {};
+          if (res && typeof res.ok === 'boolean' && !res.ok) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+          return data;
+        }
+
+        function setStorageFeedback(kind, msg) {
+          if (!msg) {
+            ccStorageFeedback.hidden = true;
+            ccStorageFeedback.textContent = '';
+            return;
+          }
+          ccStorageFeedback.hidden = false;
+          ccStorageFeedback.className = `banner ${kind === 'err' ? 'err' : kind === 'ok' ? 'ok' : 'info'}`;
+          ccStorageFeedback.textContent = msg;
+        }
+
+        function fmtShortTime(iso) {
+          if (!iso) return '';
+          const d = new Date(iso);
+          if (Number.isNaN(d.getTime())) return '';
+          return d.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        function renderStorageCard(st) {
+          if (!st) return;
+          storageSnapshot = st;
+          const isShared = Boolean(st.is_custom);
+          ccStorageModeBadge.textContent = isShared ? '已启用共享' : st.source === 'auto_antigravity' ? '自动复用' : '本机默认';
+          ccStorageModeBadge.className = `count-tag${isShared ? ' ok' : ''}`;
+
+          const sharedDisp = st.shared_win_path ? `${st.shared_win_path} (WSL)` : (st.shared_data_dir || '-');
+          const localDisp = st.local_win_path ? `${st.local_win_path} (WSL)` : (st.local_data_dir || '-');
+          ccStorageSharedVal.textContent = sharedDisp;
+          ccStorageSharedVal.title = st.shared_data_dir || '';
+          ccStorageLocalVal.textContent = localDisp;
+          ccStorageLocalVal.title = st.local_data_dir || '';
+
+          if (document.activeElement !== ccStorageInput) {
+            ccStorageInput.value = st.shared_win_path || st.configured_shared_dir || '';
+          }
+
+          const locs = Array.isArray(st.locations) ? st.locations : [];
+          if (!locs.length) {
+            ccStorageLocList.innerHTML = '<div class="cc-storage-note">未发现额外数据目录</div>';
+            ccStorageMergeBar.hidden = true;
+            return;
+          }
+
+          // 默认推荐 Windows 宿主目录作为合并目标，否则取当前激活目录
+          const prevTarget = ccMergeTargetSelect.value;
+          const defaultTarget =
+            (prevTarget && locs.some((l) => l.path === prevTarget) && prevTarget) ||
+            locs.find((l) => l.kind === 'windows_host')?.path ||
+            locs.find((l) => l.is_active)?.path ||
+            locs[0].path;
+
+          ccStorageLocList.innerHTML = locs
+            .map((loc) => {
+              const names = (loc.accounts_preview || []).map((a) => a.label || a.email).join(' · ');
+              const metaParts = [];
+              if (loc.account_count > 0) {
+                metaParts.push(`${loc.account_count} 个账号${names ? ` (${names})` : ''}`);
+              } else {
+                metaParts.push('0 个账号');
+              }
+              if (loc.has_config) {
+                const cfgTags = [];
+                if (loc.has_default_oauth) cfgTags.push('OAuth');
+                if (loc.proxy_enabled) cfgTags.push('代理');
+                if (loc.keep_alive_enabled === true) cfgTags.push('保活开');
+                metaParts.push(cfgTags.length ? cfgTags.join('/') : '已有配置');
+              }
+              const ts = fmtShortTime(loc.updated_at);
+              if (ts) metaParts.push(ts);
+
+              const checkedAttr = loc.has_data && loc.path !== defaultTarget ? 'checked' : '';
+              const statusTag = loc.is_active
+                ? '<span class="cc-loc-tag active">当前生效</span>'
+                : loc.has_data
+                  ? `<span class="cc-loc-tag">${loc.account_count} 账号</span>`
+                  : '<span class="cc-loc-tag">空目录</span>';
+              const switchBtn = loc.is_active
+                ? ''
+                : `<button type="button" class="btn btn-sm" data-cc-use-dir="${esc(loc.path)}" ${storageBusy ? 'disabled' : ''}>设为共享</button>`;
+
+              return (
+                `<div class="cc-loc-item${loc.is_active ? ' active' : ''}">` +
+                  '<div class="cc-loc-top">' +
+                    '<label class="cc-loc-check-lbl" title="勾选参与合并">' +
+                      `<input type="checkbox" data-cc-merge-src="${esc(loc.path)}" ${checkedAttr} ${!loc.has_data ? 'disabled' : ''} />` +
+                      `<span class="cc-loc-title">${esc(loc.label)}</span>` +
+                    '</label>' +
+                    `<span class="cc-loc-actions">${statusTag}${switchBtn}</span>` +
+                  '</div>' +
+                  `<div class="cc-loc-path" title="${esc(loc.display_path)}">${esc(loc.win_path || loc.path)}</div>` +
+                  `<div class="cc-loc-meta" title="${esc(metaParts.join(' · '))}">${esc(metaParts.join(' · '))}</div>` +
+                '</div>'
+              );
+            })
+            .join('');
+
+          const dataCount = locs.filter((l) => l.has_data).length;
+          if (locs.length >= 2 && dataCount >= 1) {
+            ccStorageMergeBar.hidden = false;
+            ccMergeTargetSelect.innerHTML = locs
+              .map((l) => `<option value="${esc(l.path)}" ${l.path === defaultTarget ? 'selected' : ''}>合并目标：${esc(l.label)}</option>`)
+              .join('');
+          } else {
+            ccStorageMergeBar.hidden = true;
+          }
+        }
+
+        async function loadStorageStatus({ silent = false } = {}) {
+          if (storageBusy) return;
+          ccStorageScanBtn.disabled = true;
+          try {
+            const res = await storageApi('/api/storage/status');
+            if (res?.ok && res.storage) {
+              renderStorageCard(res.storage);
+              if (!silent) setStorageFeedback('', '');
+            }
+          } catch (err) {
+            if (!silent) setStorageFeedback('err', `读取存储目录失败：${err?.message || err}`);
+          } finally {
+            ccStorageScanBtn.disabled = false;
+          }
+        }
+
+        async function saveStoragePath(targetRaw) {
+          if (storageBusy) return;
+          storageBusy = true;
+          ccStorageSaveBtn.disabled = true;
+          ccStorageResetBtn.disabled = true;
+          ccMergeBtn.disabled = true;
+          setStorageFeedback('info', '正在校验写入权限并切换共享目录...');
+          try {
+            const res = await storageApi('/api/storage/save', {
+              shared_data_dir: targetRaw,
+              migrate_if_empty: Boolean(ccStorageMigrateCheck.checked),
+            });
+            if (res?.ok === false) throw new Error(res.error || '切换失败');
+            if (res.storage) renderStorageCard(res.storage);
+            const actionMap = {
+              reset_default: '已恢复本机默认目录并热重载。',
+              adopted_existing: '目标目录已有账号，已直接接管加载（未覆盖原有数据）。',
+              migrated: `已将现有账号与配置迁入目标目录 (${(res.migrated_files || []).join(', ')}) 并生效。`,
+              switched_empty: '已切换到目标目录并生效。',
+              unchanged: '当前已使用该共享目录。',
+            };
+            setStorageFeedback('ok', actionMap[res.action] || '共享目录已更新并生效。');
+            flashToast('共享数据目录已热切换');
+            refreshBtn?.click();
+          } catch (err) {
+            setStorageFeedback('err', err?.message || String(err));
+          } finally {
+            storageBusy = false;
+            ccStorageSaveBtn.disabled = false;
+            ccStorageResetBtn.disabled = false;
+            ccMergeBtn.disabled = false;
+          }
+        }
+
+        ccStorageScanBtn.addEventListener('click', () => { void loadStorageStatus({ silent: false }); });
+        ccStorageSaveBtn.addEventListener('click', () => { void saveStoragePath(ccStorageInput.value.trim()); });
+        ccStorageResetBtn.addEventListener('click', () => { void saveStoragePath(''); });
+
+        ccStorageLocList.addEventListener('click', (e) => {
+          const btn = e.target.closest?.('[data-cc-use-dir]');
+          if (!btn || storageBusy) return;
+          const dir = btn.getAttribute('data-cc-use-dir');
+          if (dir) void saveStoragePath(dir);
+        });
+
+        ccMergeBtn.addEventListener('click', async () => {
+          if (storageBusy) return;
+          const targetDir = ccMergeTargetSelect.value;
+          const checkedSources = Array.from(ccStorageLocList.querySelectorAll('[data-cc-merge-src]:checked'))
+            .map((el) => el.getAttribute('data-cc-merge-src'))
+            .filter((p) => p && p !== targetDir);
+          if (!targetDir) {
+            setStorageFeedback('err', '请先选择合并目标目录');
+            return;
+          }
+          if (!checkedSources.length) {
+            setStorageFeedback('err', '请先勾选至少 1 个与合并目标不同的有数据来源目录');
+            return;
+          }
+          storageBusy = true;
+          ccMergeBtn.disabled = true;
+          ccStorageSaveBtn.disabled = true;
+          ccStorageResetBtn.disabled = true;
+          setStorageFeedback('info', '正在自动备份并智能合并账号与配置...');
+          try {
+            const res = await storageApi('/api/storage/merge', {
+              target_dir: targetDir,
+              source_dirs: checkedSources,
+              set_as_shared: true,
+            });
+            if (res?.ok === false) throw new Error(res.error || '合并失败');
+            if (res.storage) renderStorageCard(res.storage);
+            const backupHint = Array.isArray(res.backups) && res.backups.length ? `，已自动备份 ${res.backups.join(' / ')}` : '';
+            setStorageFeedback(
+              'ok',
+              `合并完成：共 ${res.total_accounts} 个账号（新增 ${res.added_accounts}、更新 ${res.updated_accounts}），并已设为当前共享目录${backupHint}。`
+            );
+            flashToast(`已合并 ${res.total_accounts} 个账号并热生效`);
+            refreshBtn?.click();
+          } catch (err) {
+            setStorageFeedback('err', err?.message || String(err));
+          } finally {
+            storageBusy = false;
+            ccMergeBtn.disabled = false;
+            ccStorageSaveBtn.disabled = false;
+            ccStorageResetBtn.disabled = false;
+          }
+        });
+
+        const settingsVisMo = new MutationObserver(() => {
+          if (!settingsViewEl.hidden) {
+            void loadStorageStatus({ silent: true });
+          }
+        });
+        settingsVisMo.observe(settingsViewEl, { attributes: true, attributeFilter: ['hidden'] });
+      }
 
       applyViewMode(viewMode);
     })();

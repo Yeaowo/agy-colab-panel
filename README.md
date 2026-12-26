@@ -1,6 +1,19 @@
-# Colab 算力面板（Antigravity 2.0 原生插件窗口 & 概览面板）
+# Colab 算力面板（Yeaowo 增强版 · Antigravity + Codex 双端通用）
 
-基于 Antigravity 2.0 官方 UI Extension（Sidecar）规范编写，无需 Python、无需 `npm install`，直接复用 Antigravity 内置 Node.js 与 `sidecar_sdk`。默认支持在**原生插件窗口**零依赖完整使用（无需 `DevToolsActivePort`），同时提供**一键「概览嵌入」开关**、**免 TUN 独立代理（含外部智能退让）**、**4 分钟独立后台保活**、**内置 AI MCP 抢算力接管**以及**一键热更新**。
+> 本仓库基于上游 [cyscjl/agy-colab-panel](https://github.com/cyscjl/agy-colab-panel) 深度增强，保持零外部依赖与 100% 向下兼容，同时补齐 **云服务器专业控制台 UI**、**Codex 原生独立运行**、**官方 Colab MCP 自动鉴权桥** 与 **多端共享数据目录/一键智能合并**。
+
+## 本仓库相比上游原版有哪些不一样？
+
+| 维度 | 上游原版 (`cyscjl/agy-colab-panel`) | 本仓库增强版 (`Yeaowo/agy-colab-panel`) |
+| :--- | :--- | :--- |
+| **控制台视觉与交互** | 单一卡片式原生面板，无监控曲线 | **Vercel / Linear 风云服务器控制台**（顶栏 `[控制台 \| 原版]` 一键无损切换，自动同步宿主深浅色），释放实例自带两段式防误删确认 |
+| **资源监控方式** | 静态进度条（仅当前百分比） | **Windows 任务管理器风格持续折线面积图**（RAM / GPU 显存 / 磁盘 60 点滚动采样 + 峰值 + 持续时长 + `localStorage` 持久化） |
+| **抢算力规格列表** | 原生 `<select>` 下拉框，无排序与费率 | **单列可滚动硬件卡片**，按算力严格降序（`H100 → RTX PRO 6000 (G4) → A100 → TPU v6e → L4 → TPU v5e → T4 → CPU`）；自动记录本机**实测 `CU/h`**（绿字）并展示参考区间与当前账号**预计可运行时长** |
+| **官方 `google-colab` MCP** | 需用户自行折腾远程 OAuth 配置 | **开箱内置官方 MCP 鉴权桥**（[google-colab-mcp.mjs](sidecars/colab/google-colab-mcp.mjs)），自动复用面板 Token 与免 TUN 代理，直接 `execute_code` 在云端 GPU 跑代码 |
+| **OpenAI Codex 支持** | 仅支持 Antigravity（强依赖 `sidecar_sdk`） | **Antigravity + Codex 原生双端插件**（`npm run install:codex` 一键安装），内置零依赖独立 HTTP 宿主层，脱离 Antigravity/WSL 独立跑保活与抢卡，新增 `colab_panel_open` 一键弹出 **440×860 无地址栏桌面独立小窗** |
+| **多端数据同步（WSL / Windows）** | 数据写死在各自默认目录，跨端割裂 | **「本机运行时隔离 + 共享账号目录可配置」双层架构**；设置页自动扫描本机 Antigravity、通用/Codex 与 Windows 宿主目录，支持 WSL 自动转译 Windows 路径、热切换防覆盖，以及**按邮箱无损去重智能合并**（合并前自动备份） |
+
+---
 
 ![Colab 算力面板界面预览](assets/preview.png)
 
@@ -31,6 +44,7 @@
 | MCP 工具名 | 作用说明 |
 | :--- | :--- |
 | `colab_panel_overview` | 查询所有已连接账号摘要、订阅等级、精确剩余 CU 余额、活跃实例（含 RAM/GPU/空闲时长）、后台保活统计与抢算力进度（支持可选 `account` 参数） |
+| `colab_panel_open` | 确保后台服务运行中（独立环境下自动拉起守护进程），并在本机弹出 440×860 无地址栏独立桌面小窗控制台 |
 | `colab_accounts_switch` | 列出所有已配置 Colab 账号的实时余额摘要，或通过 `account`（邮箱或别名）切换当前激活账号 |
 | `colab_panel_specs` | 列出当前或指定账号可申请的全部 GPU / TPU / CPU 规格（支持可选 `account` 参数） |
 | `colab_sniper_start` | 启动后台排队抢算力（支持可选 `account` 绑定目标账号），与面板实时同步 |
@@ -52,11 +66,19 @@
 %USERPROFILE%\.gemini\config\plugins\agy-colab-panel
 ```
 
-### 方式二：Git 克隆
+### 方式二：Git 克隆（Antigravity）
 在 PowerShell 中执行：
 ```powershell
-git clone https://github.com/cyscjl/agy-colab-panel.git "$env:USERPROFILE\.gemini\config\plugins\agy-colab-panel"
+git clone https://github.com/Yeaowo/agy-colab-panel.git "$env:USERPROFILE\.gemini\config\plugins\agy-colab-panel"
 ```
+
+### 方式三：安装为 OpenAI Codex 原生插件（纯本机 Node，不依赖 Antigravity / WSL）
+在克隆后的仓库目录下执行一条命令即可自动生成本地 Codex 插件市场、写入 `~/.codex/config.toml` 并同步 `colab-sniper` 技能：
+```bash
+npm run install:codex
+```
+- 如需卸载执行：`node scripts/install-codex.mjs --uninstall`
+- 重启 Codex 桌面端后，直接对 Codex 说「打开 Colab 算力控制台面板」或「查看 Colab 账号余额」即可自动拉起独立后台并弹出控制台小窗；如需与 WSL 版 Antigravity 共享同一份账号，在 Antigravity 面板的 **⚙ 设置 → 共享数据目录与多端合并** 中一键选择或合并到 Windows 目录即可。
 
 ## 启用与打开
 1. **重启 Antigravity**，让客户端扫描新插件目录与内置 MCP 服务。

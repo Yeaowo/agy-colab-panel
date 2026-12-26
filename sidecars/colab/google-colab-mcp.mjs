@@ -4,6 +4,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createColabProxyFetcher } from './proxy.mjs';
+import { resolveStorageState } from './storage.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.resolve(__dirname, '..', '..');
@@ -29,6 +30,7 @@ function readJsonSafe(filePath, fallback = null) {
 export function resolveDataDir(candidates = DATA_DIR_CANDIDATES) {
   for (const dir of candidates) {
     if (
+      fs.existsSync(path.join(dir, 'storage.json')) ||
       fs.existsSync(path.join(dir, 'accounts.json')) ||
       fs.existsSync(path.join(dir, 'token.json')) ||
       fs.existsSync(path.join(dir, 'bridge.json'))
@@ -37,6 +39,12 @@ export function resolveDataDir(candidates = DATA_DIR_CANDIDATES) {
     }
   }
   return candidates[0];
+}
+
+function resolveSharedAccountDir() {
+  const localDir = resolveDataDir();
+  const state = resolveStorageState({ localDataDir: localDir });
+  return state.shared_data_dir || localDir;
 }
 
 export function parseDefaultClientSecret(raw) {
@@ -57,13 +65,16 @@ function readDefaultClientSecret() {
 }
 
 function loadConfig() {
-  const dataDir = resolveDataDir();
+  const dataDir = resolveSharedAccountDir();
   const saved = readJsonSafe(path.join(dataDir, 'config.json'), {}) || {};
-  const fallbackSecret = readDefaultClientSecret();
+  const fallbackSecret =
+    parseDefaultClientSecret(readJsonSafe(path.join(dataDir, 'client_secret.json'))) ||
+    readDefaultClientSecret();
+  const effectiveFallback = fallbackSecret?.client_id ? fallbackSecret : readDefaultClientSecret();
   return {
-    client_id: String(saved.client_id || fallbackSecret.client_id || '').trim(),
-    client_secret: String(saved.client_secret || fallbackSecret.client_secret || '').trim(),
-    quota_project_id: String(saved.quota_project_id || fallbackSecret.quota_project_id || '').trim(),
+    client_id: String(saved.client_id || effectiveFallback.client_id || '').trim(),
+    client_secret: String(saved.client_secret || effectiveFallback.client_secret || '').trim(),
+    quota_project_id: String(saved.quota_project_id || effectiveFallback.quota_project_id || '').trim(),
     proxy_enabled: Boolean(saved.proxy_enabled),
     proxy_url: typeof saved.proxy_url === 'string' ? saved.proxy_url.trim() : '',
     proxy_bypass: typeof saved.proxy_bypass === 'string' ? saved.proxy_bypass.trim() : '',
@@ -95,7 +106,7 @@ export function selectActiveAccount(accountsFile, legacyToken = null) {
 }
 
 function loadActiveAccount() {
-  const dataDir = resolveDataDir();
+  const dataDir = resolveSharedAccountDir();
   const accountsFile = readJsonSafe(path.join(dataDir, 'accounts.json'));
   const legacyToken = readJsonSafe(path.join(dataDir, 'token.json'));
   return selectActiveAccount(accountsFile, legacyToken);
